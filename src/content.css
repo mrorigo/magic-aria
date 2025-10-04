@@ -1,0 +1,57 @@
+/* Content script styles for Magic ARIA */
+
+.magic-aria-highlight {
+  outline: 3px solid #ff6b35 !important;
+  outline-offset: 2px !important;
+  background: rgba(255, 107, 53, 0.1) !important;
+  position: relative !important;
+}
+
+.magic-aria-tooltip {
+  position: absolute;
+  top: -40px;
+  left: 0;
+  background: #333;
+  color: white;
+  padding: 8px 12px;
+  border-radius: 4px;
+  font-size: 12px;
+  white-space: nowrap;
+  z-index: 10000;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.magic-aria-highlight:hover .magic-aria-tooltip {
+  opacity: 1;
+}
+
+.magic-aria-fixed {
+  position: relative;
+}
+
+.magic-aria-fixed::after {
+  content: '✓';
+  position: absolute;
+  top: -12px;
+  right: -12px;
+  background: #28a745;
+  color: white;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: bold;
+  z-index: 10001;
+}
+
+/* Hide visual indicators when not hovering */
+@media (prefers-reduced-motion: reduce) {
+  .magic-aria-tooltip {
+    transition: none;
+  }
+}

@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Magic ARIA</title>
+  <style>
+    body {
+      width: 300px;
+      padding: 16px;
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #f8f9fa;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    .logo {
+      width: 24px;
+      height: 24px;
+      margin-right: 8px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 18px;
+      color: #333;
+    }
+
+    .status {
+      padding: 8px 12px;
+      border-radius: 6px;
+      margin-bottom: 16px;
+      font-size: 14px;
+    }
+
+    .status.enabled {
+      background: #d4edda;
+      color: #155724;
+      border: 1px solid #c3e6cb;
+    }
+
+    .status.disabled {
+      background: #f8d7da;
+      color: #721c24;
+      border: 1px solid #f5c6cb;
+    }
+
+    .button {
+      width: 100%;
+      padding: 10px 16px;
+      border: none;
+      border-radius: 6px;
+      font-size: 14px;
+      cursor: pointer;
+      margin-bottom: 8px;
+      transition: background-color 0.2s;
+    }
+
+    .button.primary {
+      background: #007bff;
+      color: white;
+    }
+
+    .button.primary:hover {
+      background: #0056b3;
+    }
+
+    .button.secondary {
+      background: #6c757d;
+      color: white;
+    }
+
+    .button.secondary:hover {
+      background: #545b62;
+    }
+
+    .stats {
+      background: white;
+      padding: 12px;
+      border-radius: 6px;
+      margin-top: 16px;
+    }
+
+    .stat-item {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      font-size: 12px;
+    }
+
+    .stat-label {
+      color: #666;
+    }
+
+    .stat-value {
+      font-weight: bold;
+      color: #333;
+    }
+
+    .footer {
+      margin-top: 16px;
+      text-align: center;
+      font-size: 12px;
+      color: #666;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="logo">♿</div>
+    <h1>Magic ARIA</h1>
+  </div>
+
+  <div id="status" class="status">
+    <!-- Status will be populated by JavaScript -->
+  </div>
+
+  <button id="scanButton" class="button primary">Scan Current Page</button>
+  <button id="toggleButton" class="button secondary">Toggle Extension</button>
+
+  <div class="stats">
+    <div class="stat-item">
+      <span class="stat-label">Status:</span>
+      <span id="extensionStatus" class="stat-value">Loading...</span>
+    </div>
+    <div class="stat-item">
+      <span class="stat-label">Last Scan:</span>
+      <span id="lastScan" class="stat-value">Never</span>
+    </div>
+    <div class="stat-item">
+      <span class="stat-label">Issues Found:</span>
+      <span id="issuesCount" class="stat-value">0</span>
+    </div>
+  </div>
+
+  <div class="footer">
+    <div>Magic ARIA v0.0.1</div>
+    <div>AI-Powered Accessibility</div>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
