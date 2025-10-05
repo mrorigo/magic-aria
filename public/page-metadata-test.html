@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>Test Page</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+<body>
+    <header>
+        <h1>Magic ARIA Page Metadata Test</h1>
+    </header>
+
+    <main>
+        <article>
+            <h2>Testing Page Title Analysis</h2>
+            <p>This page is designed to test the enhanced page metadata analysis functionality of the Magic ARIA extension.</p>
+
+            <section>
+                <h3>Content Analysis</h3>
+                <p>The system should be able to detect that this page has a proper title structure and content organization.</p>
+            </section>
+
+            <section lang="es">
+                <h3>Contenido en Español</h3>
+                <p>Este párrafo está en español para probar la detección de lenguaje inconsistente.</p>
+            </section>
+        </article>
+    </main>
+
+    <footer>
+        <p>Footer content for testing</p>
+    </footer>
+
+    <script>
+        // Test the PageMetadataAnalyzer functionality
+        console.log('🧪 Starting PageMetadataAnalyzer tests...');
+
+        // Import the analyzer (this would work in the actual extension context)
+        if (typeof window.pageMetadataAnalyzer !== 'undefined') {
+            // Test title analysis
+            window.pageMetadataAnalyzer.analyzePageTitle().then(issues => {
+                console.log('📋 Title analysis results:', issues);
+            });
+
+            // Test language detection
+            window.pageMetadataAnalyzer.detectLanguageAttribute().then(issues => {
+                console.log('🌐 Language analysis results:', issues);
+            });
+
+            // Test title suggestions
+            const content = document.body.textContent || '';
+            window.pageMetadataAnalyzer.generateTitleSuggestions(content).then(suggestions => {
+                console.log('💡 Title suggestions:', suggestions);
+            });
+        } else {
+            console.log('⚠️ PageMetadataAnalyzer not loaded in test context');
+        }
+
+        console.log('✅ Page metadata test page loaded');
+    </script>
+</body>
+</html>

@@ -12,7 +12,7 @@ export interface ExtensionMessage {
 // Accessibility scan request from popup to background/content script
 export interface AccessibilityScanRequest extends ExtensionMessage {
   type: 'SCAN_REQUEST';
-  scanType: 'full' | 'images' | 'forms' | 'links' | 'headings';
+  scanType: 'full' | 'images' | 'forms' | 'links' | 'headings' | 'color-contrast' | 'skip-links' | 'page-metadata' | 'focus-management' | 'form-validation';
   options?: ScanOptions;
   tabId?: number;
 }
@@ -48,7 +48,7 @@ export interface AccessibilityIssue {
 
 // Scan metadata
 export interface ScanMetadata {
-  scanType: 'full' | 'images' | 'forms' | 'links' | 'headings';
+  scanType: 'full' | 'images' | 'forms' | 'links' | 'headings' | 'color-contrast' | 'skip-links' | 'page-metadata' | 'focus-management' | 'form-validation';
   totalElements: number;
   issuesFound: number;
   scanTime: number;
@@ -849,4 +849,497 @@ export interface LinkButtonProcessingStats {
   averageProcessingTime: number;
   labelsGenerated: number;
   patternsUsed: Record<string, number>;
+}
+
+// ===== COLOR CONTRAST DETECTION & REMEDIATION TYPES =====
+
+/**
+ * Color contrast issue detected during accessibility scanning
+ * Works alongside the base AccessibilityIssue interface for integration with existing scanning system
+ */
+export interface ContrastIssue {
+  type: 'contrast-violation';
+  severity: 'low' | 'medium' | 'high';
+  element: string; // CSS selector for base interface compatibility
+  elementReference: HTMLElement; // Actual DOM element reference
+  description: string;
+  suggestion: string;
+  location: string;
+  xpath?: string;
+  domPath?: string;
+  // Color contrast specific properties
+  foregroundColor: string;
+  backgroundColor: string;
+  contrastRatio: number;
+  wcagLevel: 'A' | 'AA' | 'AAA';
+  requiredRatio: number;
+  cssSelector?: string;
+}
+
+/**
+ * Color contrast remediation suggestion with multiple resolution strategies
+ */
+export interface ContrastRemediation {
+  type: 'css-modification' | 'overlay' | 'element-replacement' | 'text-shadow' | 'ai-powered';
+  element: HTMLElement;
+  currentContrast: number;
+  requiredContrast: number;
+  suggestedColors: ColorSuggestion;
+  cssSuggestion: string;
+  confidence: number;
+  implementation?: string;
+  reasoning?: string;
+  xpath?: string;
+  alternatives?: Array<{
+    type: string;
+    css: string;
+    confidence: number;
+    description: string;
+  }>;
+}
+
+/**
+ * Color suggestion for contrast remediation
+ */
+export interface ColorSuggestion {
+  foreground?: string;
+  background?: string;
+  alternatives: ColorAlternative[];
+  reasoning: string;
+}
+
+/**
+ * Alternative color option for contrast remediation
+ */
+export interface ColorAlternative {
+  foreground: string;
+  background: string;
+  contrastRatio: number;
+  accessibility: 'A' | 'AA' | 'AAA';
+  description: string;
+}
+
+/**
+ * Individual remediation option with specific strategy
+ */
+export interface RemediationOption {
+  type: 'css-modification' | 'text-shadow' | 'overlay' | 'ai-powered';
+  css: string;
+  confidence: number;
+  description: string;
+  reasoning?: string;
+  suggestedColors?: ColorSuggestion;
+}
+
+/**
+ * Color contrast analysis options
+ */
+export interface ContrastAnalysisOptions {
+  sampleSize?: number;
+  ignoreSmallText?: boolean;
+  customRatios?: Record<string, number>;
+  includeSuggestions?: boolean;
+  maxRemediations?: number;
+}
+
+/**
+ * Color contrast cache entry
+ */
+export interface ContrastCacheEntry {
+  analysis: ContrastAnalysis;
+  remediations: ContrastRemediation[];
+  url: string;
+  timestamp: number;
+  expiresAt: number;
+  elementCount: number;
+}
+
+/**
+ * Color contrast analysis result
+ */
+export interface ContrastAnalysis {
+  totalElements: number;
+  issues: ContrastIssue[];
+  remediations: ContrastRemediation[];
+  overallScore: number;
+  wcagCompliance: WCAGComplianceLevel;
+}
+
+/**
+ * WCAG compliance level assessment
+ */
+export interface WCAGComplianceLevel {
+  levelA: boolean;
+  levelAA: boolean;
+  levelAAA: boolean;
+  score: number;
+  missingCriteria: string[];
+}
+
+/**
+ * Color contrast processing statistics
+ */
+export interface ContrastProcessingStats {
+  totalProcessed: number;
+  cacheHits: number;
+  apiCalls: number;
+  errors: number;
+  averageProcessingTime: number;
+  issuesFound: number;
+  remediationsGenerated: number;
+  remediationsApplied: number;
+  wcagLevels: Record<string, number>;
+}
+
+// ===== SKIP LINK ENHANCEMENT TYPES =====
+
+/**
+ * Skip link opportunity detected during accessibility scanning
+ */
+export interface SkipLinkOpportunity extends AccessibilityIssue {
+  type: 'missing-skip-link';
+  targetArea: 'main' | 'navigation' | 'content';
+  suggestedText: string;
+  targetElement: Element;
+  priority: 'high' | 'medium' | 'low';
+  insertionPoint: Element;
+  xpath?: string;
+}
+
+/**
+ * Skip link element structure for implementation
+ */
+export interface SkipLinkElement {
+  text: string;
+  href: string;
+  targetElement: Element;
+  insertionPoint: Element;
+  targetId?: string;
+  cssClasses?: string[];
+  implementation: string;
+}
+
+/**
+ * Skip link generation options
+ */
+export interface SkipLinkGenerationOptions {
+  targetSelectors?: string[];
+  skipLinkTexts?: Record<string, string>;
+  insertionPoint?: string;
+  includeStyles?: boolean;
+  autoGenerateIds?: boolean;
+}
+
+/**
+ * Skip link cache entry
+ */
+export interface SkipLinkCacheEntry {
+  opportunities: SkipLinkOpportunity[];
+  skipLinks: SkipLinkElement[];
+  url: string;
+  timestamp: number;
+  expiresAt: number;
+  hasMainContent: boolean;
+}
+
+/**
+ * Skip link processing statistics
+ */
+export interface SkipLinkProcessingStats {
+  totalProcessed: number;
+  cacheHits: number;
+  apiCalls: number;
+  errors: number;
+  averageProcessingTime: number;
+  opportunitiesFound: number;
+  skipLinksGenerated: number;
+  targetAreas: Record<string, number>;
+}
+
+// ===== PAGE METADATA ANALYSIS TYPES =====
+
+/**
+ * Page title issue detected during accessibility scanning
+ */
+export interface PageTitleIssue extends AccessibilityIssue {
+  type: 'page-title-issue';
+  currentTitle: string;
+  suggestion: string;
+  confidence: number;
+  issueType: 'missing' | 'generic' | 'inadequate' | 'too-long' | 'too-short';
+  xpath?: string;
+}
+
+/**
+ * Language attribute issue detected during accessibility scanning
+ */
+export interface LanguageIssue extends AccessibilityIssue {
+  type: 'language-issue';
+  detectedLanguage: string;
+  suggestedLanguage: string;
+  confidence: number;
+  issueType: 'missing' | 'incorrect' | 'inconsistent' | 'multiple-conflicting';
+  affectedElements: Element[];
+  xpath?: string;
+}
+
+/**
+ * Page metadata analysis options
+ */
+export interface PageMetadataAnalysisOptions {
+  titleMinLength?: number;
+  titleMaxLength?: number;
+  genericTitlePatterns?: RegExp[];
+  languageDetection?: boolean;
+  contentAnalysis?: boolean;
+  includeSuggestions?: boolean;
+}
+
+/**
+ * Page metadata cache entry
+ */
+export interface PageMetadataCacheEntry {
+  titleAnalysis: PageTitleIssue[];
+  languageAnalysis: LanguageIssue[];
+  url: string;
+  timestamp: number;
+  expiresAt: number;
+  contentSample: string;
+}
+
+/**
+ * Page metadata processing statistics
+ */
+export interface PageMetadataProcessingStats {
+  totalProcessed: number;
+  cacheHits: number;
+  apiCalls: number;
+  errors: number;
+  averageProcessingTime: number;
+  titleIssuesFound: number;
+  languageIssuesFound: number;
+  suggestionsGenerated: number;
+}
+
+// ===== FOCUS MANAGEMENT ENHANCEMENT TYPES =====
+
+/**
+ * Tab order issue detected during accessibility scanning
+ */
+export interface TabOrderIssue {
+  type: 'tab-order-issue';
+  severity: 'low' | 'medium' | 'high';
+  element: string; // CSS selector for base interface compatibility
+  elementReference: HTMLElement; // Actual DOM element reference
+  description: string;
+  suggestion: string;
+  location: string;
+  xpath?: string;
+  domPath?: string;
+  // Tab order specific properties
+  currentTabIndex: number;
+  suggestedTabIndex: number;
+  issue: 'missing-index' | 'incorrect-order' | 'unfocusable' | 'logical-discontinuity';
+  affectedElements: HTMLElement[];
+}
+
+/**
+ * Focus trap issue detected during accessibility scanning
+ */
+export interface FocusTrapIssue {
+  type: 'focus-trap-issue';
+  severity: 'low' | 'medium' | 'high' | 'critical';
+  element: string; // CSS selector for base interface compatibility
+  elementReference: HTMLElement; // Actual DOM element reference
+  description: string;
+  suggestion: string;
+  location: string;
+  xpath?: string;
+  domPath?: string;
+  // Focus trap specific properties
+  containerElement: HTMLElement;
+  trappedElements: HTMLElement[];
+  exitPoints: number;
+  remediation: FocusTrapRemediation;
+}
+
+/**
+ * Focus trap remediation suggestion
+ */
+export interface FocusTrapRemediation {
+  type: 'add-exit-point' | 'modify-container' | 'restructure-content';
+  suggestion: string;
+  implementation: string;
+  elementsToModify: HTMLElement[];
+  codeSuggestion: string;
+  confidence: number;
+}
+
+/**
+ * Focus management analysis options
+ */
+export interface FocusManagementAnalysisOptions {
+  detectTabOrder?: boolean;
+  detectFocusTraps?: boolean;
+  validateFocusable?: boolean;
+  includeRemediations?: boolean;
+  sampleSize?: number;
+  timeout?: number;
+}
+
+/**
+ * Focus management cache entry
+ */
+export interface FocusManagementCacheEntry {
+  tabOrderAnalysis: TabOrderIssue[];
+  focusTrapAnalysis: FocusTrapIssue[];
+  url: string;
+  timestamp: number;
+  expiresAt: number;
+  elementCount: number;
+}
+
+/**
+ * Focus management processing statistics
+ */
+export interface FocusManagementProcessingStats {
+  totalProcessed: number;
+  cacheHits: number;
+  apiCalls: number;
+  errors: number;
+  averageProcessingTime: number;
+  tabOrderIssuesFound: number;
+  focusTrapIssuesFound: number;
+  remediationsGenerated: number;
+}
+
+/**
+ * Focusability issue detected during accessibility scanning
+ */
+export interface FocusabilityIssue {
+  element: HTMLElement;
+  issue: 'touch-target-too-small' | 'missing-focus-indicator';
+  currentSize: string;
+  minimumSize: string;
+  suggestion: string;
+}
+
+/**
+ * Focus remediation suggestion
+ */
+export interface FocusRemediation {
+  element: HTMLElement;
+  issue: string;
+  remediation: string;
+  suggestedFix: string;
+  reasoning: string;
+}
+
+// ===== FORM VALIDATION ENHANCEMENT TYPES =====
+
+/**
+ * Form validation issue detected during accessibility scanning
+ */
+export interface ValidationIssue {
+  type: 'validation-issue';
+  severity: 'low' | 'medium' | 'high';
+  element: string; // CSS selector for base interface compatibility
+  elementReference: HTMLElement; // Actual DOM element reference
+  description: string;
+  suggestion: string;
+  location: string;
+  xpath?: string;
+  domPath?: string;
+  // Form validation specific properties
+  issue: 'missing-error' | 'error-not-associated' | 'error-not-visible' | 'error-not-clear' | 'error-timing';
+  errorMessage: string;
+  suggestedFix: string;
+  associatedInput?: HTMLElement;
+}
+
+/**
+ * Error association issue for form validation
+ */
+export interface ErrorAssociationIssue extends AccessibilityIssue {
+  type: 'error-association-issue';
+  inputElement: HTMLElement;
+  errorElement: HTMLElement;
+  associationMethod: 'aria-describedby' | 'aria-labelledby' | 'wrapping' | 'none' | 'insufficient';
+  strength: number;
+  suggestion: string;
+  xpath?: string;
+}
+
+/**
+ * Form validation analysis options
+ */
+export interface FormValidationAnalysisOptions {
+  detectMissingErrors?: boolean;
+  validateErrorAssociation?: boolean;
+  checkErrorVisibility?: boolean;
+  analyzeErrorTiming?: boolean;
+  includeSuggestions?: boolean;
+  customValidationRules?: ValidationRule[];
+}
+
+/**
+ * Custom validation rule for enhanced analysis
+ */
+export interface ValidationRule {
+  name: string;
+  pattern: RegExp;
+  message: string;
+  severity: 'low' | 'medium' | 'high';
+  category: 'format' | 'completeness' | 'consistency' | 'accessibility';
+}
+
+/**
+ * Form validation cache entry
+ */
+export interface FormValidationCacheEntry {
+  validationIssues: ValidationIssue[];
+  associationIssues: ErrorAssociationIssue[];
+  timingIssues: ErrorTimingIssue[];
+  url: string;
+  timestamp: number;
+  expiresAt: number;
+  formCount: number;
+  totalInputs: number;
+}
+
+/**
+ * Error timing issue for form validation
+ */
+export interface ErrorTimingIssue {
+  element: HTMLElement;
+  issue: 'immediate-validation' | 'missing-validation-timing' | 'inconsistent-timing';
+  timing: string;
+  suggestion: string;
+  reasoning: string;
+}
+
+/**
+ * Validation remediation suggestion
+ */
+export interface ValidationRemediation {
+  element: HTMLElement;
+  issue: string;
+  remediation: string;
+  suggestedFix: string;
+  reasoning: string;
+}
+
+/**
+ * Form validation processing statistics
+ */
+export interface FormValidationProcessingStats {
+  totalProcessed: number;
+  cacheHits: number;
+  apiCalls: number;
+  errors: number;
+  averageProcessingTime: number;
+  validationIssuesFound: number;
+  associationIssuesFound: number;
+  fixesGenerated: number;
+  formsAnalyzed: number;
 }

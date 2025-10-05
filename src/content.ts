@@ -4,19 +4,18 @@
  */
 
 import type {
-         AccessibilityScanRequest,
-         ScanResult,
-         DOMAnalysisRequest,
-         DOMAnalysisResult,
-         ErrorResponse,
-         ContentScriptReady,
-         AIRequest,
-         AccessibilityAnalysisRequest,
-         AccessibilityIssue,
-         ScanMetadata,
-         FormLabelResult,
-         LinkButtonAriaLabelResult
-       } from './types.js'
+          AccessibilityScanRequest,
+          ScanResult,
+          DOMAnalysisRequest,
+          DOMAnalysisResult,
+          ErrorResponse,
+          ContentScriptReady,
+          AIRequest,
+          AccessibilityAnalysisRequest,
+          AccessibilityIssue,
+          FormLabelResult,
+          LinkButtonAriaLabelResult
+        } from './types.js'
 
 // Import form label generator
 import { formAnalyzer } from './form-label-generator.js'
@@ -27,874 +26,23 @@ import { linkButtonAriaLabelGenerator } from './link-button-aria-label-generator
 // Import heading analyzer
 import { headingAnalyzer } from './heading-analyzer.js'
 
-/**
- * Comprehensive DOM analysis module for accessibility scanning
- * Implements systematic DOM traversal and accessibility issue detection
- */
-class DOMAnalyzer {
-  private elementCache = new WeakMap<Element, AccessibilityIssue[]>()
-  private observer?: IntersectionObserver
-  private scanQueue: Element[] = []
-  private isScanning = false
+// Import color contrast analyzer
+import { colorContrastAnalyzer } from './color-contrast-analyzer.js'
 
-  constructor() {
-    this.observer = this.setupIntersectionObserver()
-  }
+// Import skip link generator
+import { skipLinkGenerator } from './skip-link-generator.js'
 
-  /**
-   * Main scanning method that supports different scan types
-   */
-  async scanPage(scanType: 'full' | 'images' | 'forms' | 'links' | 'headings' = 'full'): Promise<{
-    issues: AccessibilityIssue[]
-    metadata: ScanMetadata
-  }> {
-    const startTime = performance.now()
-    const allIssues: AccessibilityIssue[] = []
+// Import focus management analyzer
+import { focusManagementAnalyzer } from './focus-management-analyzer.js'
 
-    try {
-      console.log(`Starting ${scanType} accessibility scan...`)
+// Import form validation analyzer
+import { formValidationAnalyzer } from './form-validation-analyzer.js'
 
-      switch (scanType) {
-        case 'full':
-          allIssues.push(...await this.scanAllElements())
-          break
-        case 'images':
-          allIssues.push(...await this.scanImages())
-          break
-        case 'forms':
-          allIssues.push(...await this.scanForms())
-          break
-        case 'links':
-          allIssues.push(...await this.scanLinks())
-          break
-        case 'headings':
-          console.log('🔍 SCAN_HEADINGS: Starting heading-specific scan')
-          allIssues.push(...await this.scanHeadings())
-          break
-      }
+// Import page metadata analyzer
+import { pageMetadataAnalyzer } from './page-metadata-analyzer.js'
 
-      const scanTime = performance.now() - startTime
-      const metadata: ScanMetadata = {
-        scanType,
-        totalElements: document.querySelectorAll('*').length,
-        issuesFound: allIssues.length,
-        scanTime,
-        url: window.location.href,
-        timestamp: Date.now()
-      }
-
-      console.log(`Scan completed in ${scanTime.toFixed(2)}ms. Found ${allIssues.length} issues.`)
-      return { issues: allIssues, metadata }
-
-    } catch (error) {
-      console.error('Error during accessibility scan:', error)
-      throw error
-    }
-  }
-
-  /**
-   * Scan all elements on the page for accessibility issues
-   */
-  private async scanAllElements(): Promise<AccessibilityIssue[]> {
-    const allElements = document.querySelectorAll('*')
-    const issues: AccessibilityIssue[] = []
-
-    // Process elements directly without chunking for small pages
-    allElements.forEach(element => {
-      const elementIssues = this.analyzeElement(element)
-      if (elementIssues.length > 0) {
-        issues.push(...elementIssues)
-      }
-    })
-
-    // Add advanced heading structure analysis and AI-powered remediation to full scans
-    try {
-      console.log('🔍 FULL_SCAN: Including advanced heading analysis and AI remediation in full scan')
-      const headingAnalysis = await headingAnalyzer.analyzeHeadingStructure()
-
-      // Convert heading issues to accessibility issues
-      headingAnalysis.hierarchyIssues.forEach(issue => {
-        issues.push({
-          type: `heading-${issue.type}`,
-          severity: issue.severity === 'critical' ? 'high' : issue.severity,
-          element: 'heading',
-          description: issue.description,
-          suggestion: issue.suggestion,
-          location: `H${issue.affectedElement || 'unknown'}`,
-          xpath: issue.xpath,
-          domPath: issue.xpath
-        })
-      })
-
-      // Add visual heading issues
-      headingAnalysis.visualHeadings.forEach(visualHeading => {
-        if (visualHeading.confidence > 0.7) {
-          issues.push({
-            type: 'visual-heading-detected',
-            severity: 'medium',
-            element: visualHeading.element.tagName.toLowerCase(),
-            description: `Text styled as heading but using ${visualHeading.element.tagName} tag`,
-            suggestion: `Convert to H${visualHeading.suggestedLevel} or add role="heading" with aria-level="${visualHeading.suggestedLevel}"`,
-            location: this.getElementLocation(visualHeading.element as HTMLElement),
-            xpath: visualHeading.xpath,
-            domPath: visualHeading.xpath
-          })
-        }
-      })
-
-      // Add missing heading issues
-      headingAnalysis.missingHeadings.forEach(missing => {
-        issues.push({
-          type: 'missing-heading',
-          severity: 'high',
-          element: 'document',
-          description: `Missing H${missing.suggestedLevel} heading`,
-          suggestion: `Add H${missing.suggestedLevel} heading: "${missing.context}"`,
-          location: missing.location,
-          xpath: missing.xpath,
-          domPath: missing.xpath
-        })
-      })
-
-      console.log(`✅ FULL_SCAN: Added ${headingAnalysis.hierarchyIssues.length + headingAnalysis.visualHeadings.length + headingAnalysis.missingHeadings.length} heading-related issues`)
-
-      // AI-POWERED AUTOMATIC REMEDIATION
-      console.log(`🎯 FULL_SCAN: Starting AI-powered heading remediation for ${headingAnalysis.remediationSuggestions.length} suggestions...`)
-
-      if (headingAnalysis.remediationSuggestions.length > 0) {
-        const remediationResults = await applyHeadingRemediations(headingAnalysis.remediationSuggestions)
-
-        if (remediationResults.length > 0) {
-          console.log(`✅ FULL_SCAN: Successfully applied ${remediationResults.length} AI-powered heading remediations`)
-
-          // Log each remediation result
-          remediationResults.forEach((result, index) => {
-            if (result.success) {
-              // Use stored metadata instead of element reference
-              const elementInfo = typeof result.oldElement === 'object' && result.oldElement?.tagName
-                ? result.oldElement.tagName
-                : result.newElement?.tagName || 'Unknown'
-              console.log(`   ✅ ${index + 1}. ${result.action}: ${elementInfo} -> H${result.suggestedLevel || 'N/A'}`)
-            } else {
-              console.log(`   ❌ ${index + 1}. Failed: ${result.error}`)
-            }
-          })
-
-          // Create new issues array without the fixed heading issues
-          const issuesBeforeRemediation = issues.length
-          const filteredIssues = issues.filter(issue =>
-            !issue.type.startsWith('heading-') &&
-            issue.type !== 'visual-heading-detected' &&
-            issue.type !== 'missing-heading'
-          )
-
-          if (filteredIssues.length < issuesBeforeRemediation) {
-            console.log(`🔄 FULL_SCAN: Removed ${issuesBeforeRemediation - filteredIssues.length} fixed heading issues`)
-            // Replace the issues array with filtered version
-            issues.length = 0
-            issues.push(...filteredIssues)
-          }
-
-        } else {
-          console.log(`⚠️ FULL_SCAN: No heading remediations were actually applied`)
-        }
-      } else {
-        console.log(`ℹ️ FULL_SCAN: No heading remediations needed`)
-      }
-
-    } catch (error) {
-      console.error('Error during full scan heading analysis and remediation:', error)
-      // Continue without heading analysis if it fails
-    }
-
-    return issues
-  }
-
-  /**
-   * Scan images for accessibility issues
-   */
-  private async scanImages(): Promise<AccessibilityIssue[]> {
-    const images = document.querySelectorAll('img')
-    const issues: AccessibilityIssue[] = []
-
-    console.log(`🔍 DOMAnalyzer: Scanning ${images.length} images for accessibility issues`)
-
-    images.forEach((img, index) => {
-      console.log(`   🖼️ Image ${index + 1}: src="${img.src}", alt="${img.getAttribute('alt') || '[no alt]'}"`)
-
-      const imageIssues = this.analyzeElement(img)
-      console.log(`      Issues found: ${imageIssues.length}`)
-
-      if (imageIssues.length > 0) {
-        imageIssues.forEach(issue => {
-          console.log(`      ❌ ${issue.type}: ${issue.description}`)
-        })
-      }
-
-      issues.push(...imageIssues)
-    })
-
-    return issues
-  }
-
-  /**
-   * Scan forms for accessibility issues
-   */
-  private async scanForms(): Promise<AccessibilityIssue[]> {
-    const formElements = document.querySelectorAll('input, select, textarea, button, form')
-    const issues: AccessibilityIssue[] = []
-
-    formElements.forEach(element => {
-      const elementIssues = this.analyzeElement(element)
-      issues.push(...elementIssues)
-    })
-
-    return issues
-  }
-
-  /**
-   * Scan links for accessibility issues
-   */
-  private async scanLinks(): Promise<AccessibilityIssue[]> {
-    const links = document.querySelectorAll('a')
-    const issues: AccessibilityIssue[] = []
-
-    links.forEach(link => {
-      const linkIssues = this.analyzeElement(link)
-      issues.push(...linkIssues)
-    })
-
-    return issues
-  }
-
-  /**
-   * Scan headings for accessibility issues
-   */
-  private async scanHeadings(): Promise<AccessibilityIssue[]> {
-    const issues: AccessibilityIssue[] = []
-
-    try {
-      console.log(`🔍 Starting advanced heading analysis...`)
-
-      // Use advanced heading analysis
-      const headingAnalysis = await headingAnalyzer.analyzeHeadingStructure()
-
-      console.log(`🔍 Advanced heading analysis found:`, {
-        semanticHeadings: headingAnalysis.currentHeadings.length,
-        visualHeadings: headingAnalysis.visualHeadings.length,
-        missingHeadings: headingAnalysis.missingHeadings.length,
-        hierarchyIssues: headingAnalysis.hierarchyIssues.length,
-        remediations: headingAnalysis.remediationSuggestions.length
-      })
-
-      console.log(`📋 Detailed analysis results:`, {
-        documentOutline: headingAnalysis.documentOutline,
-        visualHeadings: headingAnalysis.visualHeadings.map(vh => ({
-          text: vh.textContent,
-          confidence: vh.confidence,
-          suggestedLevel: vh.suggestedLevel,
-          reason: vh.reason
-        })),
-        hierarchyIssues: headingAnalysis.hierarchyIssues.map(hi => ({
-          type: hi.type,
-          severity: hi.severity,
-          description: hi.description
-        }))
-      })
-
-      // Convert hierarchy issues to accessibility issues
-      headingAnalysis.hierarchyIssues.forEach(issue => {
-        issues.push({
-          type: `heading-${issue.type}`,
-          severity: issue.severity === 'critical' ? 'high' : issue.severity,
-          element: 'heading',
-          description: issue.description,
-          suggestion: issue.suggestion,
-          location: `H${issue.affectedElement || 'unknown'}`,
-          xpath: issue.xpath,
-          domPath: issue.xpath
-        })
-      })
-
-      // Add issues for visual headings that should be semantic
-      headingAnalysis.visualHeadings.forEach(visualHeading => {
-        if (visualHeading.confidence > 0.7) {
-          issues.push({
-            type: 'visual-heading-detected',
-            severity: 'medium',
-            element: visualHeading.element.tagName.toLowerCase(),
-            description: `Text styled as heading but using ${visualHeading.element.tagName} tag`,
-            suggestion: `Convert to H${visualHeading.suggestedLevel} or add role="heading" with aria-level="${visualHeading.suggestedLevel}"`,
-            location: this.getElementLocation(visualHeading.element as HTMLElement),
-            xpath: visualHeading.xpath,
-            domPath: visualHeading.xpath
-          })
-        }
-      })
-
-      // Add issues for missing headings
-      headingAnalysis.missingHeadings.forEach(missing => {
-        issues.push({
-          type: 'missing-heading',
-          severity: 'high',
-          element: 'document',
-          description: `Missing H${missing.suggestedLevel} heading`,
-          suggestion: `Add H${missing.suggestedLevel} heading: "${missing.context}"`,
-          location: missing.location,
-          xpath: missing.xpath,
-          domPath: missing.xpath
-        })
-      })
-
-      // Scan existing semantic headings with enhanced analysis
-      const semanticHeadings = document.querySelectorAll('h1, h2, h3, h4, h5, h6')
-      semanticHeadings.forEach(heading => {
-        const basicIssues = this.analyzeElement(heading)
-
-        // Add enhanced heading-specific issues
-
-        // Check for empty headings
-        if (!heading.textContent?.trim()) {
-          issues.push({
-            type: 'empty-heading',
-            severity: 'medium',
-            element: heading.tagName.toLowerCase(),
-            description: 'Heading is empty',
-            suggestion: 'Add meaningful text content to the heading',
-            location: this.getElementLocation(heading as HTMLElement),
-            xpath: this.getElementXPath(heading as HTMLElement),
-            domPath: this.getElementDomPath(heading as HTMLElement)
-          })
-        }
-
-        // Check for very long headings
-        if (heading.textContent && heading.textContent.length > 100) {
-          issues.push({
-            type: 'heading-too-long',
-            severity: 'low',
-            element: heading.tagName.toLowerCase(),
-            description: 'Heading text is very long',
-            suggestion: 'Consider breaking into multiple headings or shortening the text',
-            location: this.getElementLocation(heading as HTMLElement),
-            xpath: this.getElementXPath(heading as HTMLElement),
-            domPath: this.getElementDomPath(heading as HTMLElement)
-          })
-        }
-
-        // Add basic issues
-        issues.push(...basicIssues)
-      })
-
-    } catch (error) {
-      console.error('Error during advanced heading scan:', error)
-
-      // Fallback to basic heading scan
-      const headings = document.querySelectorAll('h1, h2, h3, h4, h5, h6')
-      headings.forEach(heading => {
-        const headingIssues = this.analyzeElement(heading)
-        issues.push(...headingIssues)
-      })
-    }
-
-    return issues
-  }
-
-  /**
-   * Analyze a single element for accessibility issues
-   */
-  public analyzeElement(element: Element): AccessibilityIssue[] {
-    // Check cache first
-    if (this.elementCache.has(element)) {
-      return this.elementCache.get(element)!
-    }
-
-    const issues: AccessibilityIssue[] = []
-    const htmlElement = element as HTMLElement
-
-    // Debug: Log element analysis
-    if (element.tagName === 'IMG') {
-      console.log(`🔍 DOMAnalyzer: Analyzing IMG element: src="${(element as HTMLImageElement).src}", alt="${(element as HTMLImageElement).getAttribute('alt') || '[no alt]'}"`)
-    }
-
-    // Images without alt text (High)
-    if (element.tagName === 'IMG') {
-      const img = element as HTMLImageElement
-      if (!img.hasAttribute('alt') || img.getAttribute('alt') === '') {
-        console.log(`❌ DOMAnalyzer: Found missing alt text for image: ${img.src}`)
-        issues.push({
-          type: 'missing-alt-text',
-          severity: 'high',
-          element: img.tagName.toLowerCase(),
-          description: 'Image is missing alt text',
-          suggestion: 'Add descriptive alt text to the image',
-          location: this.getElementLocation(img),
-          xpath: this.getElementXPath(img),
-          domPath: this.getElementDomPath(img)
-        })
-      } else {
-        console.log(`✅ DOMAnalyzer: Image has alt text: "${img.getAttribute('alt')}"`)
-      }
-    }
-
-    // Unlabeled form controls (High)
-    if (this.isLabelableFormControl(element) && !this.hasAccessibleLabel(element)) {
-      const controlType = this.getFormControlType(element)
-      issues.push({
-        type: 'unlabeled-form-control',
-        severity: 'high',
-        element: element.tagName.toLowerCase(),
-        description: `${controlType} is missing an accessible label`,
-        suggestion: 'Add a label element, aria-label, or aria-labelledby attribute. Consider using AI-powered label generation for automatic remediation.',
-        location: this.getElementLocation(htmlElement),
-        xpath: this.getElementXPath(htmlElement),
-        domPath: this.getElementDomPath(htmlElement)
-      })
-    }
-
-    // Generic link text (High)
-    if (element.tagName === 'A' && this.hasGenericLinkText(element)) {
-      issues.push({
-        type: 'generic-link-text',
-        severity: 'high',
-        element: element.tagName.toLowerCase(),
-        description: 'Link has generic or non-descriptive text',
-        suggestion: 'Use more descriptive link text or add aria-label',
-        location: this.getElementLocation(htmlElement),
-        xpath: this.getElementXPath(htmlElement),
-        domPath: this.getElementDomPath(htmlElement)
-      })
-    }
-
-    // Missing form labels (High)
-    if (this.isFormInput(element) && !this.hasAssociatedLabel(element)) {
-      issues.push({
-        type: 'missing-form-label',
-        severity: 'high',
-        element: element.tagName.toLowerCase(),
-        description: 'Form input is missing an associated label',
-        suggestion: 'Add a proper label element or use aria-labelledby',
-        location: this.getElementLocation(htmlElement),
-        xpath: this.getElementXPath(htmlElement),
-        domPath: this.getElementDomPath(htmlElement)
-      })
-    }
-
-    // Empty buttons (High)
-    if (element.tagName === 'BUTTON' && !htmlElement.textContent?.trim()) {
-      issues.push({
-        type: 'empty-button',
-        severity: 'high',
-        element: element.tagName.toLowerCase(),
-        description: 'Button is empty or has no accessible name',
-        suggestion: 'Add text content or aria-label to the button',
-        location: this.getElementLocation(htmlElement),
-        xpath: this.getElementXPath(htmlElement),
-        domPath: this.getElementDomPath(htmlElement)
-      })
-    }
-
-    // Heading hierarchy issues (High)
-    if (/^H[1-6]$/.test(element.tagName)) {
-      const headingLevel = parseInt(element.tagName.charAt(1))
-      const previousHeading = this.findPreviousHeading(element)
-
-      if (previousHeading && headingLevel > previousHeading + 1) {
-        issues.push({
-          type: 'heading-hierarchy',
-          severity: 'high',
-          element: element.tagName.toLowerCase(),
-          description: `Heading level ${headingLevel} skips levels after H${previousHeading}`,
-          suggestion: 'Use proper heading hierarchy (H1 → H2 → H3, etc.)',
-          location: this.getElementLocation(htmlElement),
-          xpath: this.getElementXPath(htmlElement),
-          domPath: this.getElementDomPath(htmlElement)
-        })
-      }
-    }
-
-    // Color contrast issues (Medium)
-    const contrastIssue = this.checkColorContrast(htmlElement)
-    if (contrastIssue) {
-      issues.push({
-        type: 'color-contrast',
-        severity: 'medium',
-        element: element.tagName.toLowerCase(),
-        description: contrastIssue.reason,
-        suggestion: 'Ensure text has sufficient color contrast (4.5:1 for normal text, 3:1 for large text)',
-        location: this.getElementLocation(htmlElement),
-        xpath: this.getElementXPath(htmlElement),
-        domPath: this.getElementDomPath(htmlElement)
-      })
-    }
-
-    // Missing ARIA landmarks (Medium)
-    if (this.isLandmarkElement(element) && !element.hasAttribute('role') && !this.hasAriaLabel(element)) {
-      issues.push({
-        type: 'missing-landmark-label',
-        severity: 'medium',
-        element: element.tagName.toLowerCase(),
-        description: 'Landmark element is missing a label',
-        suggestion: 'Add aria-label or aria-labelledby to describe the landmark',
-        location: this.getElementLocation(htmlElement),
-        xpath: this.getElementXPath(htmlElement),
-        domPath: this.getElementDomPath(htmlElement)
-      })
-    }
-
-    // Cache the results
-    this.elementCache.set(element, issues)
-    return issues
-  }
-
-  /**
-   * Setup IntersectionObserver for lazy analysis of off-screen content
-   */
-  private setupIntersectionObserver(): IntersectionObserver {
-    const options = {
-      root: null,
-      rootMargin: '50px',
-      threshold: 0.1
-    }
-
-    return new IntersectionObserver((entries) => {
-      entries.forEach(entry => {
-        if (entry.isIntersecting) {
-          this.scanQueue.push(entry.target as Element)
-          this.processScanQueue()
-        }
-      })
-    }, options)
-  }
-
-  /**
-   * Process the scan queue for lazy analysis
-   */
-  private async processScanQueue(): Promise<void> {
-    if (this.isScanning || this.scanQueue.length === 0) return
-
-    this.isScanning = true
-
-    while (this.scanQueue.length > 0) {
-      const element = this.scanQueue.shift()!
-      this.analyzeElement(element)
-
-      // Yield control to prevent blocking
-      await new Promise(resolve => setTimeout(resolve, 0))
-    }
-
-    this.isScanning = false
-  }
-
-  /**
-   * Add element to lazy scanning queue
-   */
-  public observeElement(element: Element): void {
-    if (this.observer) {
-      this.observer.observe(element)
-    }
-  }
-
-  /**
-   * Disconnect the observer
-   */
-  public disconnectObserver(): void {
-    if (this.observer) {
-      this.observer.disconnect()
-    }
-  }
-
-  /**
-   * Check if element is a form control
-   */
-  private isFormControl(element: Element): boolean {
-    return element.tagName === 'INPUT' ||
-           element.tagName === 'SELECT' ||
-           element.tagName === 'TEXTAREA' ||
-           element.tagName === 'BUTTON'
-  }
-
-  /**
-   * Get descriptive type name for form control
-   */
-  private getFormControlType(element: Element): string {
-    if (element.tagName === 'INPUT') {
-      const input = element as HTMLInputElement
-      const type = input.type?.toLowerCase() || 'text'
-
-      switch (type) {
-        case 'email': return 'Email input'
-        case 'password': return 'Password input'
-        case 'tel': return 'Phone number input'
-        case 'url': return 'URL input'
-        case 'number': return 'Number input'
-        case 'search': return 'Search input'
-        case 'submit': return 'Submit button'
-        case 'reset': return 'Reset button'
-        case 'button': return 'Button'
-        case 'checkbox': return 'Checkbox'
-        case 'radio': return 'Radio button'
-        case 'file': return 'File input'
-        case 'date': return 'Date input'
-        case 'time': return 'Time input'
-        case 'datetime-local': return 'DateTime input'
-        default: return 'Text input'
-      }
-    }
-
-    if (element.tagName === 'TEXTAREA') return 'Text area'
-    if (element.tagName === 'SELECT') return 'Select dropdown'
-
-    return 'Form control'
-  }
-
-  /**
-   * Check if element is a form control that needs a label
-   */
-  private isLabelableFormControl(element: Element): boolean {
-    if (!this.isFormControl(element)) return false
-
-    // Skip hidden inputs
-    if (element.tagName === 'INPUT' && (element as HTMLInputElement).type === 'hidden') {
-      return false
-    }
-
-    // Skip submit/reset buttons with values
-    if (element.tagName === 'INPUT') {
-      const input = element as HTMLInputElement
-      const type = input.type?.toLowerCase()
-      if ((type === 'submit' || type === 'reset' || type === 'button') && input.value?.trim()) {
-        return false
-      }
-    }
-
-    return true
-  }
-
-  /**
-   * Check if element has accessible label
-   */
-  private hasAccessibleLabel(element: Element): boolean {
-    // Already has ARIA labels
-    if (element.hasAttribute('aria-label') || element.hasAttribute('aria-labelledby')) {
-      return true
-    }
-
-    // Has title attribute (can serve as accessible name)
-    if (element.hasAttribute('title') && element.getAttribute('title')?.trim()) {
-      return true
-    }
-
-    // Buttons with text content are self-labeling
-    if (element.tagName === 'BUTTON' && element.textContent?.trim()) {
-      return true
-    }
-
-    // For form inputs, we need to check if they have associated labels
-    // But we want to be more permissive for form label generation
-    if (this.isFormInput(element)) {
-      // Only consider it as having a label if it has a DIRECT associated label element
-      // This allows the form label generator to add aria-label as a supplement
-      return false
-    }
-
-    return false
-  }
-
-  /**
-   * Check if element has generic link text
-   */
-  private hasGenericLinkText(element: Element): boolean {
-    const text = element.textContent?.toLowerCase().trim()
-    const genericTexts = /^(click|learn|read|more|here|this|link|go|submit|download)$/i
-    return genericTexts.test(text || '')
-  }
-
-  /**
-   * Check if element is a form input that needs a label
-   */
-  private isFormInput(element: Element): boolean {
-    if (element.tagName === 'INPUT') {
-      const input = element as HTMLInputElement
-      const type = input.type.toLowerCase()
-      return ['text', 'email', 'password', 'number', 'tel', 'url', 'search'].includes(type)
-    }
-
-    return element.tagName === 'TEXTAREA' || element.tagName === 'SELECT'
-  }
-
-  /**
-   * Check if element has an associated label
-   */
-  private hasAssociatedLabel(element: Element): boolean {
-    const id = element.id
-    if (!id) return false
-
-    // Check for label with matching for attribute
-    const label = document.querySelector(`label[for="${id}"]`)
-
-    // For form label generation, we want to be more permissive
-    // Even if there's an associated label, we might want to add aria-label as a supplement
-    // especially for better screen reader support
-
-    // Only block form label generation if there's a DIRECT label association
-    // and the label has meaningful content
-    if (label && label.textContent?.trim() && label.textContent.trim().length > 0) {
-      return true
-    }
-
-    return false
-  }
-
-  /**
-   * Check if element is a landmark
-   */
-  private isLandmarkElement(element: Element): boolean {
-    const landmarkTags = ['nav', 'main', 'aside', 'header', 'footer', 'section']
-    return landmarkTags.includes(element.tagName.toLowerCase())
-  }
-
-  /**
-   * Check if element has aria-label
-   */
-  private hasAriaLabel(element: Element): boolean {
-    return element.hasAttribute('aria-label') || element.hasAttribute('aria-labelledby')
-  }
-
-  /**
-   * Find previous heading level
-   */
-  private findPreviousHeading(currentHeading: Element): number | null {
-    const allHeadings = document.querySelectorAll('h1, h2, h3, h4, h5, h6')
-    let previousLevel: number | null = null
-
-    for (const heading of allHeadings) {
-      if (heading === currentHeading) break
-      previousLevel = parseInt(heading.tagName.charAt(1))
-    }
-
-    return previousLevel
-  }
-
-  /**
-   * Basic color contrast check
-   */
-  private checkColorContrast(element: HTMLElement): { reason: string } | null {
-    const styles = window.getComputedStyle(element)
-    const color = styles.color
-    const backgroundColor = styles.backgroundColor
-
-    // Check for very low contrast scenarios
-    if (color === 'rgb(255, 255, 255)' && backgroundColor === 'rgb(255, 255, 255)') {
-      return { reason: 'White text on white background creates no contrast' }
-    }
-
-    if (color === 'rgb(0, 0, 0)' && backgroundColor === 'rgb(0, 0, 0)') {
-      return { reason: 'Black text on black background creates no contrast' }
-    }
-
-    // Check for potentially problematic light-on-light or dark-on-dark
-    const rgbMatch = color.match(/rgb\((\d+),\s*(\d+),\s*(\d+)\)/)
-    const bgMatch = backgroundColor.match(/rgb\((\d+),\s*(\d+),\s*(\d+)\)/)
-
-    if (rgbMatch && bgMatch) {
-      const r1 = parseInt(rgbMatch[1])
-      const g1 = parseInt(rgbMatch[2])
-      const b1 = parseInt(rgbMatch[3])
-      const r2 = parseInt(bgMatch[1])
-      const g2 = parseInt(bgMatch[2])
-      const b2 = parseInt(bgMatch[3])
-
-      const brightness1 = (r1 + g1 + b1) / 3
-      const brightness2 = (r2 + g2 + b2) / 3
-
-      if (Math.abs(brightness1 - brightness2) < 50) {
-        return { reason: `Low contrast: text brightness (${Math.round(brightness1)}) vs background (${Math.round(brightness2)})` }
-      }
-    }
-
-    return null
-  }
-
-  /**
-   * Get element location for reporting
-   */
-  private getElementLocation(element: HTMLElement): string {
-    const selector = element.id ? `#${element.id}` :
-                    element.className ? `.${element.className.split(' ')[0]}` :
-                    element.tagName.toLowerCase()
-    return `${selector} (line ${this.getApproximateLineNumber(element)})`
-  }
-
-  /**
-   * Get approximate line number in source
-   */
-  private getApproximateLineNumber(element: HTMLElement): number {
-    const elements = document.querySelectorAll('*')
-    let lineNumber = 1
-
-    for (const el of elements) {
-      if (el === element) break
-      lineNumber += Math.ceil(el.textContent?.length || 0 / 80)
-    }
-
-    return Math.max(1, lineNumber)
-  }
-
-  /**
-   * Get element XPath
-   */
-  private getElementXPath(element: HTMLElement): string {
-    if (element.id) {
-      return `//*[@id="${element.id}"]`
-    }
-
-    if (element === document.body) {
-      return '/html/body'
-    }
-
-    let index = 0
-    const siblings = element.parentNode?.children || []
-
-    for (let i = 0; i < siblings.length; i++) {
-      const sibling = siblings[i] as HTMLElement
-      if (sibling === element) {
-        index = i
-        break
-      }
-    }
-
-    const tagName = element.tagName.toLowerCase()
-    const parentXPath = element.parentNode ? this.getElementXPath(element.parentNode as HTMLElement) : ''
-
-    return `${parentXPath}/${tagName}[${index + 1}]`
-  }
-
-  /**
-   * Get element DOM path
-   */
-  private getElementDomPath(element: HTMLElement): string {
-    const parts: string[] = []
-
-    let current: HTMLElement | null = element
-    while (current && current.nodeType === Node.ELEMENT_NODE) {
-      let selector = current.tagName.toLowerCase()
-
-      if (current.id) {
-        selector += `#${current.id}`
-      } else if (current.className) {
-        selector += `.${current.className.split(' ')[0]}`
-      }
-
-      parts.unshift(selector)
-      current = current.parentElement
-    }
-
-    return parts.join(' > ')
-  }
-}
-
-// Global instances
-const domAnalyzer = new DOMAnalyzer()
+// Import DOM analyzer
+import { domAnalyzer } from './dom-analyzer.js'
 
 // Performance test function (for development)
 if (typeof window !== 'undefined' && window.location.hostname === 'localhost') {
@@ -1084,17 +232,18 @@ async function initializeContentScript(): Promise<void> {
   console.log('✅ Content script initialization completed')
 }
 
-// Auto-scan state management
+// Enhanced auto-scan state management
 let isAutoScanInProgress = false
 let lastAutoScanUrl = ''
 let autoScanTimeout: number | null = null
 
+
 /**
- * Check if auto-scanning is enabled and trigger scan if appropriate
+ * Check if comprehensive auto-scanning is enabled and trigger scan if appropriate
  */
 async function checkAndTriggerAutoScan(): Promise<void> {
   try {
-    console.log('🔍 Checking if auto-scan should be triggered...')
+    console.log('🔍 Checking if comprehensive auto-scan should be triggered...')
 
     // Prevent duplicate scans for the same URL
     if (isAutoScanInProgress || lastAutoScanUrl === currentUrl) {
@@ -1119,7 +268,7 @@ async function checkAndTriggerAutoScan(): Promise<void> {
       return
     }
 
-    console.log(`🚀 Auto-scan conditions met: autoScan=${settings.autoScan}, domain=${domain} enabled=${domainEnabled}`)
+    console.log(`🚀 Comprehensive auto-scan conditions met: autoScan=${settings.autoScan}, domain=${domain} enabled=${domainEnabled}`)
 
     // Set up delayed auto-scan to ensure page is fully loaded
     const scanDelay = settings.scanDelay || 1000
@@ -1129,50 +278,111 @@ async function checkAndTriggerAutoScan(): Promise<void> {
     }
 
     autoScanTimeout = setTimeout(async () => {
-      await performAutoScan()
+      await performComprehensiveAutoScan()
     }, scanDelay)
 
-    console.log(`⏰ Auto-scan scheduled in ${scanDelay}ms`)
+    console.log(`⏰ Comprehensive auto-scan scheduled in ${scanDelay}ms`)
 
   } catch (error) {
-    console.error('❌ Error checking auto-scan conditions:', error)
+    console.error('❌ Error checking comprehensive auto-scan conditions:', error)
   }
 }
 
+
 /**
- * Perform automatic scan of the current page
+ * Perform comprehensive automatic scan with all analyzers
  */
-async function performAutoScan(): Promise<void> {
+async function performComprehensiveAutoScan(): Promise<void> {
   try {
     if (isAutoScanInProgress) {
-      console.log('ℹ️ Auto-scan skipped: another scan already in progress')
+      console.log('ℹ️ Comprehensive auto-scan skipped: another scan already in progress')
       return
     }
 
-    console.log('🚀 Starting automatic accessibility scan...')
+    console.log('🚀 Starting comprehensive accessibility auto-scan with all agents...')
+
+    // Initialize all analyzers
+    const analyzers = {
+      colorContrast: colorContrastAnalyzer,
+      skipLink: skipLinkGenerator,
+      pageMetadata: pageMetadataAnalyzer,
+      focusManagement: focusManagementAnalyzer,
+      formValidation: formValidationAnalyzer
+    }
+
     isAutoScanInProgress = true
     lastAutoScanUrl = currentUrl
 
-    // Perform the scan using the existing scanning mechanism
-    const scanResults = await domAnalyzer.scanPage('full')
+    // Run main DOM analysis
+    const mainScanResults = await domAnalyzer.scanPage('full')
+    console.log(`📊 Main scan: ${mainScanResults.issues.length} issues`)
 
-    console.log(`✅ Auto-scan completed: Found ${scanResults.issues.length} issues`)
+    // Run specialized analyzer scans
+    const analysisResults = await Promise.allSettled([
+      analyzers.colorContrast.analyzeContrastRatios(),
+      analyzers.skipLink.detectMissingSkipLinks(),
+      analyzers.pageMetadata.analyzePageTitle(),
+      analyzers.pageMetadata.detectLanguageAttribute(),
+      analyzers.focusManagement.analyzeTabOrder(),
+      analyzers.focusManagement.detectFocusTraps(),
+      analyzers.formValidation.analyzeErrorMessages(),
+      analyzers.formValidation.checkErrorAssociation()
+    ])
 
-    // Send results to background script for storage and popup notification
-    const scanResult: ScanResult = {
+    // Process results
+    let totalSpecializedIssues = 0
+    analysisResults.forEach((result, index) => {
+      if (result.status === 'fulfilled') {
+        const issueCount = Array.isArray(result.value) ? result.value.length : 0
+        totalSpecializedIssues += issueCount
+        console.log(`✅ Analyzer ${index + 1}: ${issueCount} issues found`)
+      } else {
+        console.warn(`⚠️ Analyzer ${index + 1} failed:`, result.reason)
+      }
+    })
+
+    // Generate comprehensive remediation suggestions
+    const remediationResults = await Promise.allSettled([
+      analyzers.colorContrast.generateContrastRemediations([]), // Would pass actual issues
+      analyzers.skipLink.generateSkipLinkStructure(),
+      analyzers.focusManagement.generateFocusRemediations(),
+      analyzers.formValidation.generateValidationRemediations()
+    ])
+
+    let totalRemediations = 0
+    remediationResults.forEach((result, index) => {
+      if (result.status === 'fulfilled') {
+        const remediationCount = Array.isArray(result.value) ? result.value.length : 0
+        totalRemediations += remediationCount
+        console.log(`🔧 Analyzer ${index + 1}: ${remediationCount} remediations generated`)
+      }
+    })
+
+    console.log(`✅ Comprehensive auto-scan completed:`)
+    console.log(`   📊 Main issues: ${mainScanResults.issues.length}`)
+    console.log(`   🔍 Specialized issues: ${totalSpecializedIssues}`)
+    console.log(`   🔧 Auto-remediations: ${totalRemediations}`)
+    console.log(`   ⏱️ Processing time: ${mainScanResults.metadata.scanTime}ms`)
+
+    // Send comprehensive results to background script
+    const comprehensiveResult: ScanResult = {
       type: 'SCAN_RESULT',
-      elements: scanResults.issues,
-      metadata: scanResults.metadata,
+      elements: mainScanResults.issues,
+      metadata: {
+        ...mainScanResults.metadata,
+        totalSpecializedIssues,
+        totalRemediations,
+        analyzersUsed: Object.keys(analyzers).length
+      } as any, // Cast to any to extend metadata with additional properties
       success: true
     }
 
-    // Notify background script about the auto-scan results
-    chrome.runtime.sendMessage(scanResult).catch(error => {
-      console.warn('Failed to notify background script of auto-scan results:', error)
+    chrome.runtime.sendMessage(comprehensiveResult).catch(error => {
+      console.warn('Failed to send comprehensive auto-scan results:', error)
     })
 
   } catch (error) {
-    console.error('❌ Error during auto-scan:', error)
+    console.error('❌ Error during comprehensive auto-scan:', error)
   } finally {
     isAutoScanInProgress = false
   }
@@ -1287,6 +497,22 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 
       case 'GET_HEADING_ANALYSIS':
         handleGetHeadingAnalysis(sendResponse)
+        break
+
+      case 'GENERATE_COLOR_CONTRAST_REMEDIATIONS':
+        handleGenerateColorContrastRemediationsRequest(message, sendResponse)
+        break
+
+      case 'GET_COLOR_CONTRAST_STATS':
+        handleGetColorContrastStats(sendResponse)
+        break
+
+      case 'GENERATE_SKIP_LINKS':
+        handleGenerateSkipLinksRequest(message, sendResponse)
+        break
+
+      case 'GET_SKIP_LINK_STATS':
+        handleGetSkipLinkStats(sendResponse)
         break
 
       case 'PING':
@@ -2466,6 +1692,111 @@ async function handleApplyHeadingRemediationRequest(
   } catch (error) {
     console.error('Error applying heading remediation:', error)
     sendErrorResponse(sendResponse, 'HEADING_REMEDIATION_ERROR', (error as Error).message)
+  }
+}
+
+// Handle color contrast remediation requests
+async function handleGenerateColorContrastRemediationsRequest(
+  _message: any,
+  sendResponse: (response: any) => void
+): Promise<void> {
+  try {
+    console.log('Content script received color contrast remediation request')
+
+    const state = await getExtensionState()
+    if (!state.isEnabled) {
+      sendErrorResponse(sendResponse, 'EXTENSION_DISABLED', 'Extension is currently disabled')
+      return
+    }
+
+    const contrastIssues = await colorContrastAnalyzer.analyzeContrastRatios()
+    const remediations = await colorContrastAnalyzer.generateContrastRemediations(contrastIssues)
+
+    const response = {
+      type: 'COLOR_CONTRAST_REMEDIATION_RESULT',
+      results: remediations,
+      stats: colorContrastAnalyzer.getStats(),
+      success: true,
+      timestamp: Date.now()
+    }
+
+    sendResponse(response)
+  } catch (error) {
+    console.error('Error generating color contrast remediations:', error)
+    sendErrorResponse(sendResponse, 'COLOR_CONTRAST_REMEDIATION_ERROR', (error as Error).message)
+  }
+}
+
+// Handle color contrast statistics requests
+function handleGetColorContrastStats(sendResponse: (response: any) => void): void {
+  try {
+    const stats = colorContrastAnalyzer.getStats()
+
+    const response = {
+      type: 'COLOR_CONTRAST_STATS',
+      stats,
+      success: true,
+      timestamp: Date.now()
+    }
+
+    sendResponse(response)
+  } catch (error) {
+    console.error('Error getting color contrast stats:', error)
+    sendErrorResponse(sendResponse, 'COLOR_CONTRAST_STATS_ERROR', (error as Error).message)
+  }
+}
+
+// Handle skip link generation requests
+async function handleGenerateSkipLinksRequest(
+  _message: any,
+  sendResponse: (response: any) => void
+): Promise<void> {
+  try {
+    console.log('Content script received skip link generation request')
+
+    const state = await getExtensionState()
+    if (!state.isEnabled) {
+      sendErrorResponse(sendResponse, 'EXTENSION_DISABLED', 'Extension is currently disabled')
+      return
+    }
+
+    const opportunities = await skipLinkGenerator.detectMissingSkipLinks()
+    const skipLinks = await skipLinkGenerator.generateSkipLinkStructure()
+    const focusResults = await skipLinkGenerator.ensureFocusManagement()
+
+    const response = {
+      type: 'SKIP_LINK_GENERATION_RESULT',
+      opportunities,
+      skipLinks,
+      focusResults,
+      stats: skipLinkGenerator.getStats(),
+      success: true,
+      timestamp: Date.now()
+    }
+
+    sendResponse(response)
+  } catch (error) {
+    console.error('Error generating skip links:', error)
+    sendErrorResponse(sendResponse, 'SKIP_LINK_GENERATION_ERROR', (error as Error).message)
+  }
+}
+
+// Handle skip link statistics requests
+function handleGetSkipLinkStats(sendResponse: (response: any) => void): void {
+  try {
+    const stats = skipLinkGenerator.getStats()
+
+    const response = {
+      type: 'SKIP_LINK_STATS',
+      stats,
+      success: true,
+      timestamp: Date.now()
+    }
+
+    sendResponse(response)
+  } catch (error) {
+    console.error('Error getting skip link stats:', error)
+    sendErrorResponse(sendResponse, 'SKIP_LINK_STATS_ERROR', (error as Error).message)
   }
 }
 

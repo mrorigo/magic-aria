@@ -9,8 +9,8 @@
     "preview": "vite preview",
     "dev-chrome": "vite build --watch",
     "package": "npm run build && zip -r magic-aria-extension.zip dist/",
-    "lint": "eslint src --ext .ts,.js",
-    "lint:fix": "eslint src --ext .ts,.js --fix",
+    "lint": "eslint src",
+    "lint:fix": "eslint src --fix",
     "format": "prettier --write src/**/*.{ts,js,css,html}",
     "format:check": "prettier --check src/**/*.{ts,js,css,html}"
   },
