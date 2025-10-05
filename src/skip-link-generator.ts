@@ -11,13 +11,10 @@ import type {
   SkipLinkProcessingStats
 } from './types.js'
 
-// Create a simple cache interface for skip link analysis
-interface SkipLinkCache {
-  get(key: string): SkipLinkCacheEntry | null;
-  set(key: string, entry: Omit<SkipLinkCacheEntry, 'timestamp' | 'expiresAt'>): void;
-  clear(): void;
-  cleanup(): void;
-}
+import { Cache } from './cache.js'
+
+// Use generic cache type alias for backward compatibility
+type SkipLinkCache = Cache<SkipLinkCacheEntry>
 
 // Focus management result interface
 interface FocusManagementResult {
@@ -27,54 +24,12 @@ interface FocusManagementResult {
   details: string;
 }
 
-/**
- * Skip link cache implementation
- */
-class SkipLinkCacheImpl implements SkipLinkCache {
-  private cache = new Map<string, SkipLinkCacheEntry>()
-  private readonly CACHE_DURATION = 24 * 60 * 60 * 1000 // 24 hours
-
-  get(key: string): SkipLinkCacheEntry | null {
-    const entry = this.cache.get(key)
-    if (!entry) return null
-
-    // Check if expired
-    if (Date.now() > entry.expiresAt) {
-      this.cache.delete(key)
-      return null
-    }
-
-    return entry
-  }
-
-  set(key: string, entry: Omit<SkipLinkCacheEntry, 'timestamp' | 'expiresAt'>): void {
-    const cacheEntry: SkipLinkCacheEntry = {
-      ...entry,
-      timestamp: Date.now(),
-      expiresAt: Date.now() + this.CACHE_DURATION
-    }
-    this.cache.set(key, cacheEntry)
-  }
-
-  clear(): void {
-    this.cache.clear()
-  }
-
-  cleanup(): void {
-    const now = Date.now()
-    for (const [key, entry] of this.cache.entries()) {
-      if (now > entry.expiresAt) {
-        this.cache.delete(key)
-      }
-    }
-  }
-}
 
 /**
  * Skip link generator for enhanced keyboard navigation
  */
 export class SkipLinkGenerator {
-  private cache: SkipLinkCache = new SkipLinkCacheImpl()
+  private cache: SkipLinkCache = new Cache<SkipLinkCacheEntry>()
   private stats: SkipLinkProcessingStats = {
     totalProcessed: 0,
     cacheHits: 0,
@@ -96,19 +51,16 @@ export class SkipLinkGenerator {
   }
 
   /**
-   * Get cache statistics for debugging
-   */
-  getCacheStats(): { size: number; entries: string[] } {
-    // Access private cache for debugging (type assertion for development)
-    const cacheImpl = this.cache as any
-    if (cacheImpl && cacheImpl.cache instanceof Map) {
-      return {
-        size: cacheImpl.cache.size,
-        entries: Array.from(cacheImpl.cache.keys()).slice(0, 10) as string[] // First 10 keys
-      }
-    }
-    return { size: 0, entries: [] }
-  }
+    * Get cache statistics for debugging
+    */
+   getCacheStats(): { size: number; entries: string[] } {
+     const stats = this.cache.getStats()
+     const keys = this.cache.getKeys()
+     return {
+       size: stats.size,
+       entries: keys.slice(0, 10) // First 10 keys
+     }
+   }
 
   /**
    * Detect missing skip links on the current page

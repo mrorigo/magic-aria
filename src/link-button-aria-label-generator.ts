@@ -8,61 +8,22 @@ import type {
   LinkButtonAnalysisResult,
   LinkButtonAriaLabelResult,
   LinkButtonCacheEntry,
-  LinkButtonCache,
   LinkButtonProcessingStats,
   NearbyElement,
   PageContext,
   AriaLabelGenerationOptions
 } from './types.js'
 
-/**
- * Link/Button Aria Label Cache implementation
- */
-class LinkButtonAriaLabelCacheImpl implements LinkButtonCache {
-  private cache = new Map<string, LinkButtonCacheEntry>()
-  private readonly CACHE_DURATION = 24 * 60 * 60 * 1000 // 24 hours
+import { Cache } from './cache.js'
 
-  get(key: string): LinkButtonCacheEntry | null {
-    const entry = this.cache.get(key)
-    if (!entry) return null
-
-    // Check if expired
-    if (Date.now() > entry.expiresAt) {
-      this.cache.delete(key)
-      return null
-    }
-
-    return entry
-  }
-
-  set(key: string, entry: Omit<LinkButtonCacheEntry, 'timestamp' | 'expiresAt'>): void {
-    const cacheEntry: LinkButtonCacheEntry = {
-      ...entry,
-      timestamp: Date.now(),
-      expiresAt: Date.now() + this.CACHE_DURATION
-    }
-    this.cache.set(key, cacheEntry)
-  }
-
-  clear(): void {
-    this.cache.clear()
-  }
-
-  cleanup(): void {
-    const now = Date.now()
-    for (const [key, entry] of this.cache.entries()) {
-      if (now > entry.expiresAt) {
-        this.cache.delete(key)
-      }
-    }
-  }
-}
+// Use generic cache type alias for backward compatibility
+type LinkButtonCache = Cache<LinkButtonCacheEntry>
 
 /**
  * Link/Button Aria Label Generator for context analysis and AI-powered label generation
  */
 export class LinkButtonAriaLabelGenerator {
-  private cache: LinkButtonCache = new LinkButtonAriaLabelCacheImpl()
+  private cache: LinkButtonCache = new Cache<LinkButtonCacheEntry>()
   private stats: LinkButtonProcessingStats = {
     totalProcessed: 0,
     cacheHits: 0,
@@ -539,8 +500,7 @@ export class LinkButtonAriaLabelGenerator {
           analysisMethod: generationResult.analysisMethod,
           patternUsed: generationResult.patternUsed,
           context: request.surroundingContext,
-          href: request.href,
-          domain: window.location.hostname
+          href: request.href
         })
 
         this.stats.apiCalls++

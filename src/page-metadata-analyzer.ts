@@ -11,62 +11,17 @@ import type {
   PageMetadataProcessingStats
 } from './types.js'
 
-// Create a simple cache interface for page metadata analysis
-interface PageMetadataCache {
-  get(key: string): PageMetadataCacheEntry | null;
-  set(key: string, entry: Omit<PageMetadataCacheEntry, 'timestamp' | 'expiresAt'>): void;
-  clear(): void;
-  cleanup(): void;
-}
+import { Cache } from './cache.js'
 
-/**
- * Page metadata cache implementation
- */
-class PageMetadataCacheImpl implements PageMetadataCache {
-  private cache = new Map<string, PageMetadataCacheEntry>()
-  private readonly CACHE_DURATION = 24 * 60 * 60 * 1000 // 24 hours
+// Use generic cache type alias for backward compatibility
+type PageMetadataCache = Cache<PageMetadataCacheEntry>
 
-  get(key: string): PageMetadataCacheEntry | null {
-    const entry = this.cache.get(key)
-    if (!entry) return null
-
-    // Check if expired
-    if (Date.now() > entry.expiresAt) {
-      this.cache.delete(key)
-      return null
-    }
-
-    return entry
-  }
-
-  set(key: string, entry: Omit<PageMetadataCacheEntry, 'timestamp' | 'expiresAt'>): void {
-    const cacheEntry: PageMetadataCacheEntry = {
-      ...entry,
-      timestamp: Date.now(),
-      expiresAt: Date.now() + this.CACHE_DURATION
-    }
-    this.cache.set(key, cacheEntry)
-  }
-
-  clear(): void {
-    this.cache.clear()
-  }
-
-  cleanup(): void {
-    const now = Date.now()
-    for (const [key, entry] of this.cache.entries()) {
-      if (now > entry.expiresAt) {
-        this.cache.delete(key)
-      }
-    }
-  }
-}
 
 /**
  * Page metadata analyzer for accessibility compliance
  */
 export class PageMetadataAnalyzer {
-  private cache: PageMetadataCache = new PageMetadataCacheImpl()
+  private cache: PageMetadataCache = new Cache<PageMetadataCacheEntry>()
   private stats: PageMetadataProcessingStats = {
     totalProcessed: 0,
     cacheHits: 0,
@@ -84,19 +39,16 @@ export class PageMetadataAnalyzer {
   }
 
   /**
-   * Get cache statistics for debugging
-   */
-  getCacheStats(): { size: number; entries: string[] } {
-    // Access private cache for debugging (type assertion for development)
-    const cacheImpl = this.cache as any
-    if (cacheImpl && cacheImpl.cache instanceof Map) {
-      return {
-        size: cacheImpl.cache.size,
-        entries: Array.from(cacheImpl.cache.keys()).slice(0, 10) as string[] // First 10 keys
-      }
-    }
-    return { size: 0, entries: [] }
-  }
+    * Get cache statistics for debugging
+    */
+   getCacheStats(): { size: number; entries: string[] } {
+     const stats = this.cache.getStats()
+     const keys = this.cache.getKeys()
+     return {
+       size: stats.size,
+       entries: keys.slice(0, 10) // First 10 keys
+     }
+   }
 
   /**
    * Analyze page title for accessibility issues

@@ -13,6 +13,8 @@ import type {
   ImageProcessingStats
 } from './types.js'
 
+import { Cache } from './cache.js'
+
 // AccessibilityPrompts will be injected at build time
 
 // Default configuration for alt text generation
@@ -24,63 +26,51 @@ const DEFAULT_OPTIONS: AltTextGenerationOptions = {
 }
 
 /**
- * Simple in-memory cache for alt text entries
+ * Adapter to provide AltTextCache interface using the generic Cache class
  */
-class SimpleAltTextCache implements AltTextCache {
-  private cache = new Map<string, AltTextCacheEntry>()
-  private readonly CACHE_DURATION = 24 * 60 * 60 * 1000 // 24 hours
+class AltTextCacheAdapter implements AltTextCache {
+  private genericCache: Cache<AltTextCacheEntry>
+
+  constructor() {
+    this.genericCache = new Cache<AltTextCacheEntry>((params: { imageSrc: string; context: string }) => {
+      // Preserve existing generateKey logic for hash-based keys
+      const { imageSrc, context } = params
+      const combined = imageSrc + '|' + context
+      let hash = 0
+      for (let i = 0; i < combined.length; i++) {
+        const char = combined.charCodeAt(i)
+        hash = ((hash << 5) - hash) + char
+        hash = hash & hash // Convert to 32-bit integer
+      }
+      return Math.abs(hash).toString(36)
+    })
+  }
 
   get(imageSrc: string, context: string): AltTextCacheEntry | null {
-    const key = this.generateKey(imageSrc, context)
-    const entry = this.cache.get(key)
-
-    if (!entry) return null
-
-    // Check if entry has expired
-    if (Date.now() > entry.expiresAt) {
-      this.cache.delete(key)
-      return null
-    }
-
-    return entry
+    return this.genericCache.getByParams({ imageSrc, context })
   }
 
   set(imageSrc: string, context: string, entry: Omit<AltTextCacheEntry, 'timestamp' | 'expiresAt'>): void {
-    const key = this.generateKey(imageSrc, context)
-    const fullEntry: AltTextCacheEntry = {
-      ...entry,
-      timestamp: Date.now(),
-      expiresAt: Date.now() + this.CACHE_DURATION
-    }
-
-    this.cache.set(key, fullEntry)
+    this.genericCache.setByParams({ imageSrc, context }, entry)
   }
 
   clear(): void {
-    this.cache.clear()
+    this.genericCache.clear()
   }
 
   cleanup(): void {
-    const now = Date.now()
-    for (const [key, entry] of this.cache.entries()) {
-      if (now > entry.expiresAt) {
-        this.cache.delete(key)
-      }
-    }
+    this.genericCache.cleanup()
   }
 
-  private generateKey(imageSrc: string, context: string): string {
-    // Create a hash-like key from image src and context
-    const combined = imageSrc + '|' + context
-    let hash = 0
-    for (let i = 0; i < combined.length; i++) {
-      const char = combined.charCodeAt(i)
-      hash = ((hash << 5) - hash) + char
-      hash = hash & hash // Convert to 32-bit integer
-    }
-    return Math.abs(hash).toString(36)
+  getStats(): { size: number; maxSize: number; domains: string[] } {
+    return this.genericCache.getStats()
+  }
+
+  getKeys(): string[] {
+    return this.genericCache.getKeys()
   }
 }
+
 
 /**
  * Main image alt text generator class
@@ -102,7 +92,8 @@ export class ImageAltTextGenerator {
 
   constructor(options: Partial<AltTextGenerationOptions> = {}) {
     this.options = { ...DEFAULT_OPTIONS, ...options }
-    this.cache = new SimpleAltTextCache()
+    // Use generic cache with the existing generateKey function for backward compatibility
+    this.cache = new AltTextCacheAdapter()
     this.observer = this.setupIntersectionObserver()
 
     console.log('ImageAltTextGenerator initialized with options:', this.options)
@@ -725,6 +716,7 @@ Generate appropriate alt text:`
     this.cache.cleanup()
     console.log('Cache cleanup completed')
   }
+
 
   /**
    * Utility delay function

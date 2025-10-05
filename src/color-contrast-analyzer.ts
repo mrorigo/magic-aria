@@ -12,6 +12,8 @@ import type {
   RemediationOption
 } from './types.js'
 
+import { Cache } from './cache.js'
+
 // RGB color interface for color manipulation
 interface RGBColor {
   r: number;
@@ -19,62 +21,15 @@ interface RGBColor {
   b: number;
 }
 
-// Create a simple cache interface for color contrast analysis
-interface ContrastCache {
-  get(key: string): ContrastCacheEntry | null;
-  set(key: string, entry: Omit<ContrastCacheEntry, 'timestamp' | 'expiresAt'>): void;
-  clear(): void;
-  cleanup(): void;
-}
+// Use generic cache type alias for backward compatibility
+type ContrastCache = Cache<ContrastCacheEntry>
 
-/**
- * Color contrast cache implementation
- */
-class ContrastCacheImpl implements ContrastCache {
-  private cache = new Map<string, ContrastCacheEntry>()
-  private readonly CACHE_DURATION = 24 * 60 * 60 * 1000 // 24 hours
-
-  get(key: string): ContrastCacheEntry | null {
-    const entry = this.cache.get(key)
-    if (!entry) return null
-
-    // Check if expired
-    if (Date.now() > entry.expiresAt) {
-      this.cache.delete(key)
-      return null
-    }
-
-    return entry
-  }
-
-  set(key: string, entry: Omit<ContrastCacheEntry, 'timestamp' | 'expiresAt'>): void {
-    const cacheEntry: ContrastCacheEntry = {
-      ...entry,
-      timestamp: Date.now(),
-      expiresAt: Date.now() + this.CACHE_DURATION
-    }
-    this.cache.set(key, cacheEntry)
-  }
-
-  clear(): void {
-    this.cache.clear()
-  }
-
-  cleanup(): void {
-    const now = Date.now()
-    for (const [key, entry] of this.cache.entries()) {
-      if (now > entry.expiresAt) {
-        this.cache.delete(key)
-      }
-    }
-  }
-}
 
 /**
  * Color contrast analyzer for accessibility compliance
  */
 export class ColorContrastAnalyzer {
-  private cache: ContrastCache = new ContrastCacheImpl()
+  private cache: ContrastCache = new Cache<ContrastCacheEntry>()
   private stats: ContrastProcessingStats = {
     totalProcessed: 0,
     cacheHits: 0,
@@ -98,19 +53,16 @@ export class ColorContrastAnalyzer {
   }
 
   /**
-   * Get cache statistics for debugging
-   */
-  getCacheStats(): { size: number; entries: string[] } {
-    // Access private cache for debugging (type assertion for development)
-    const cacheImpl = this.cache as any
-    if (cacheImpl && cacheImpl.cache instanceof Map) {
-      return {
-        size: cacheImpl.cache.size,
-        entries: Array.from(cacheImpl.cache.keys()).slice(0, 10) as string[] // First 10 keys
-      }
-    }
-    return { size: 0, entries: [] }
-  }
+    * Get cache statistics for debugging
+    */
+   getCacheStats(): { size: number; entries: string[] } {
+     const stats = this.cache.getStats()
+     const keys = this.cache.getKeys()
+     return {
+       size: stats.size,
+       entries: keys.slice(0, 10) // First 10 keys
+     }
+   }
 
   /**
    * Analyze contrast ratios for all elements on the page

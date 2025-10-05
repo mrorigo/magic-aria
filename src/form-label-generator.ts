@@ -17,45 +17,147 @@ import type {
   FormProcessingStats
 } from './types.js'
 
+import { Cache } from './cache.js'
+
 /**
- * Form Label Cache implementation
+ * Adapter to provide FormLabelCache interface using the generic Cache class
  */
-class FormLabelCacheImpl implements FormLabelCache {
-  private cache = new Map<string, FormLabelCacheEntry>()
-  private readonly CACHE_DURATION = 24 * 60 * 60 * 1000 // 24 hours
+class FormLabelCacheAdapter implements FormLabelCache {
+  private genericCache: Cache<FormLabelCacheEntry>
+
+  constructor() {
+    this.genericCache = new Cache<FormLabelCacheEntry>((inputInfo: UnlabeledInputInfo) => {
+      // Preserve existing generateCacheKey logic for complex element-based keys
+      const element = inputInfo.element
+      const type = inputInfo.inputType || inputInfo.tagName
+      const domain = window.location.hostname
+
+      // Method 1: Use element path if available (most specific)
+      const elementPath = this.getElementPath(element)
+      if (elementPath) {
+        return `${domain}_${type}_${elementPath}`.substring(0, 150)
+      }
+
+      // Method 2: Use ID and name combination (very specific)
+      const elementId = element.id || 'no-id'
+      const elementName = (element as HTMLInputElement).name || 'no-name'
+
+      if (elementId !== 'no-id' || elementName !== 'no-name') {
+        const combinedId = `${elementId}_${elementName}`
+        return `${domain}_${type}_${combinedId}`.substring(0, 150)
+      }
+
+      // Method 3: Use xpath-like selector as fallback
+      const xpathLike = this.getXPathLikeSelector(element)
+      return `${domain}_${type}_${xpathLike}`.substring(0, 150)
+    })
+  }
 
   get(key: string): FormLabelCacheEntry | null {
-    const entry = this.cache.get(key)
-    if (!entry) return null
-
-    // Check if expired
-    if (Date.now() > entry.expiresAt) {
-      this.cache.delete(key)
-      return null
-    }
-
-    return entry
+    return this.genericCache.get(key)
   }
 
   set(key: string, entry: Omit<FormLabelCacheEntry, 'timestamp' | 'expiresAt'>): void {
-    const cacheEntry: FormLabelCacheEntry = {
-      ...entry,
-      timestamp: Date.now(),
-      expiresAt: Date.now() + this.CACHE_DURATION
-    }
-    this.cache.set(key, cacheEntry)
+    this.genericCache.set(key, entry)
   }
 
   clear(): void {
-    this.cache.clear()
+    this.genericCache.clear()
   }
 
   cleanup(): void {
-    const now = Date.now()
-    for (const [key, entry] of this.cache.entries()) {
-      if (now > entry.expiresAt) {
-        this.cache.delete(key)
+    this.genericCache.cleanup()
+  }
+
+  getStats(): { size: number; maxSize: number; domains: string[] } {
+    return this.genericCache.getStats()
+  }
+
+  getKeys(): string[] {
+    return this.genericCache.getKeys()
+  }
+
+  private getElementPath(element: Element): string | null {
+    try {
+      // Try to get form-specific path first
+      const form = element.closest('form')
+      if (form && form.id) {
+        // Get all form controls of the same type in order
+        const inputs = form.querySelectorAll(`${element.tagName.toLowerCase()}:not([type="hidden"])`)
+
+        // Find position of current element among same-type elements
+        let position = 0
+        let found = false
+        for (const input of inputs) {
+          if (input === element) {
+            found = true
+            break
+          }
+          position++
+        }
+
+        if (found) {
+          return `form_${form.id}_${element.tagName.toLowerCase()}_${position}`
+        }
       }
+
+      // Fallback to document-wide position
+      const allElements = document.querySelectorAll(`${element.tagName.toLowerCase()}:not([type="hidden"])`)
+      let position = 0
+      for (const el of allElements) {
+        if (el === element) {
+          return `global_${element.tagName.toLowerCase()}_${position}`
+        }
+        position++
+      }
+
+      return null
+    } catch (error) {
+      console.warn('Error generating element path:', error)
+      return null
+    }
+  }
+
+  private getXPathLikeSelector(element: Element): string {
+    try {
+      const parts: string[] = []
+      let current = element
+
+      // Walk up the DOM tree to create a unique path
+      while (current && current !== document.body && parts.length < 5) {
+        let selector = current.tagName.toLowerCase()
+
+        // Add ID if available
+        if (current.id) {
+          selector += `#${current.id}`
+          parts.unshift(selector)
+          break
+        }
+
+        // Add class if available and unique
+        if (current.className && typeof current.className === 'string') {
+          const classes = current.className.trim().split(/\s+/)
+          if (classes.length > 0) {
+            selector += `.${classes[0]}`
+          }
+        }
+
+        // Add nth-child if needed for specificity
+        const siblings = Array.from(current.parentElement?.children || [])
+        const index = siblings.indexOf(current)
+        if (index > 0) {
+          selector += `:nth-child(${index + 1})`
+        }
+
+        parts.unshift(selector)
+        current = current.parentElement as Element
+      }
+
+      return parts.join(' > ')
+    } catch (error) {
+      console.warn('Error generating XPath-like selector:', error)
+      // Final fallback - use memory address as string
+      return `fallback_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
     }
   }
 }
@@ -64,7 +166,7 @@ class FormLabelCacheImpl implements FormLabelCache {
  * Form Analyzer for context analysis and label generation
  */
 export class FormAnalyzer {
-  private cache: FormLabelCache = new FormLabelCacheImpl()
+  private cache: FormLabelCache = new FormLabelCacheAdapter()
   private stats: FormProcessingStats = {
     totalProcessed: 0,
     cacheHits: 0,
@@ -86,19 +188,18 @@ export class FormAnalyzer {
   }
 
   /**
-   * Get cache statistics for debugging
-   */
-  getCacheStats(): { size: number; entries: string[] } {
-    // Access private cache for debugging (type assertion for development)
-    const cacheImpl = this.cache as any
-    if (cacheImpl && cacheImpl.cache instanceof Map) {
-      return {
-        size: cacheImpl.cache.size,
-        entries: Array.from(cacheImpl.cache.keys()).slice(0, 10) as string[] // First 10 keys
-      }
-    }
-    return { size: 0, entries: [] }
-  }
+    * Get cache statistics for debugging
+    */
+   getCacheStats(): { size: number; entries: string[] } {
+     // Use generic cache directly for statistics
+     const genericCache = (this.cache as any).genericCache as Cache<FormLabelCacheEntry>
+     const stats = genericCache.getStats()
+     const keys = genericCache.getKeys()
+     return {
+       size: stats.size,
+       entries: keys.slice(0, 10) // First 10 keys
+     }
+   }
 
   /**
    * Analyze a form and identify unlabeled inputs

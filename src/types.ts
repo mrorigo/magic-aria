@@ -605,14 +605,11 @@ export interface AltTextGenerationOptions {
 }
 
 // Alt text cache entry
-export interface AltTextCacheEntry {
+export interface AltTextCacheEntry extends BaseCacheEntry {
   altText: string;
   confidence: number;
   context: string;
   imageSrc: string;
-  domain: string;
-  timestamp: number;
-  expiresAt: number;
 }
 
 // Alt text cache interface
@@ -675,15 +672,12 @@ export interface FormLabelGenerationOptions {
 }
 
 // Form label cache entry
-export interface FormLabelCacheEntry {
+export interface FormLabelCacheEntry extends BaseCacheEntry {
   label: string;
   confidence: number;
   context: string;
   inputType: string;
   formContext: FormContext;
-  domain: string;
-  timestamp: number;
-  expiresAt: number;
 }
 
 // Form label cache interface
@@ -820,16 +814,13 @@ export interface AriaLabelGenerationOptions {
 }
 
 // Link/Button cache entry
-export interface LinkButtonCacheEntry {
+export interface LinkButtonCacheEntry extends BaseCacheEntry {
   ariaLabel: string;
   confidence: number;
   analysisMethod: string;
   patternUsed: string;
   context: string;
   href?: string;
-  domain: string;
-  timestamp: number;
-  expiresAt: number;
 }
 
 // Link/Button cache interface
@@ -945,12 +936,10 @@ export interface ContrastAnalysisOptions {
 /**
  * Color contrast cache entry
  */
-export interface ContrastCacheEntry {
+export interface ContrastCacheEntry extends BaseCacheEntry {
   analysis: ContrastAnalysis;
   remediations: ContrastRemediation[];
   url: string;
-  timestamp: number;
-  expiresAt: number;
   elementCount: number;
 }
 
@@ -1033,12 +1022,10 @@ export interface SkipLinkGenerationOptions {
 /**
  * Skip link cache entry
  */
-export interface SkipLinkCacheEntry {
+export interface SkipLinkCacheEntry extends BaseCacheEntry {
   opportunities: SkipLinkOpportunity[];
   skipLinks: SkipLinkElement[];
   url: string;
-  timestamp: number;
-  expiresAt: number;
   hasMainContent: boolean;
 }
 
@@ -1098,12 +1085,10 @@ export interface PageMetadataAnalysisOptions {
 /**
  * Page metadata cache entry
  */
-export interface PageMetadataCacheEntry {
+export interface PageMetadataCacheEntry extends BaseCacheEntry {
   titleAnalysis: PageTitleIssue[];
   languageAnalysis: LanguageIssue[];
   url: string;
-  timestamp: number;
-  expiresAt: number;
   contentSample: string;
 }
 
@@ -1190,12 +1175,10 @@ export interface FocusManagementAnalysisOptions {
 /**
  * Focus management cache entry
  */
-export interface FocusManagementCacheEntry {
+export interface FocusManagementCacheEntry extends BaseCacheEntry {
   tabOrderAnalysis: TabOrderIssue[];
   focusTrapAnalysis: FocusTrapIssue[];
   url: string;
-  timestamp: number;
-  expiresAt: number;
   elementCount: number;
 }
 
@@ -1234,6 +1217,36 @@ export interface FocusRemediation {
   suggestedFix: string;
   reasoning: string;
 }
+
+// ===== GENERIC CACHE TYPES =====
+
+/**
+ * Base cache entry interface that all cache entries must extend
+ */
+export interface BaseCacheEntry {
+  timestamp: number
+  expiresAt: number
+  domain: string
+}
+
+/**
+ * Cache configuration options
+ */
+export interface CacheOptions {
+  /** Cache duration in milliseconds (default: 24 hours) */
+  duration?: number
+  /** Maximum number of entries (default: 1000) */
+  maxSize?: number
+  /** Enable automatic cleanup (default: true) */
+  autoCleanup?: boolean
+  /** Cleanup interval in milliseconds (default: 5 minutes) */
+  cleanupInterval?: number
+}
+
+/**
+ * Key generator function type for complex key generation
+ */
+export type KeyGenerator<T = any> = (params: T) => string
 
 // ===== FORM VALIDATION ENHANCEMENT TYPES =====
 
@@ -1296,13 +1309,11 @@ export interface ValidationRule {
 /**
  * Form validation cache entry
  */
-export interface FormValidationCacheEntry {
+export interface FormValidationCacheEntry extends BaseCacheEntry {
   validationIssues: ValidationIssue[];
   associationIssues: ErrorAssociationIssue[];
   timingIssues: ErrorTimingIssue[];
   url: string;
-  timestamp: number;
-  expiresAt: number;
   formCount: number;
   totalInputs: number;
 }
