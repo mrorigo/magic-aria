@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Magic ARIA Form Labels Test Page</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      margin: 20px;
+      background: #f5f5f5;
+      line-height: 1.6;
+    }
+    .test-section {
+      background: #fff;
+      padding: 20px;
+      border-radius: 8px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      margin-bottom: 20px;
+    }
+    .test-section h2 {
+      margin-top: 0;
+      color: #333;
+      border-bottom: 2px solid #007bff;
+      padding-bottom: 10px;
+    }
+    .test-section h3 {
+      color: #666;
+      margin-top: 20px;
+    }
+    form {
+      margin: 15px 0;
+    }
+    label {
+      display: block;
+      margin-bottom: 5px;
+      font-weight: 500;
+      color: #555;
+    }
+    input, textarea, select {
+      width: 100%;
+      padding: 8px 12px;
+      border: 2px solid #ddd;
+      border-radius: 4px;
+      margin-bottom: 15px;
+      font-size: 14px;
+    }
+    input:focus, textarea:focus, select:focus {
+      outline: none;
+      border-color: #007bff;
+      box-shadow: 0 0 0 3px rgba(0,123,255,0.25);
+    }
+    .form-row {
+      display: flex;
+      gap: 15px;
+      margin-bottom: 15px;
+    }
+    .form-row > div {
+      flex: 1;
+    }
+    .submit-section {
+      text-align: center;
+      margin-top: 20px;
+    }
+    button {
+      background: #007bff;
+      color: white;
+      padding: 12px 24px;
+      border: none;
+      border-radius: 6px;
+      font-size: 16px;
+      cursor: pointer;
+      transition: background-color 0.3s;
+    }
+    button:hover {
+      background: #0056b3;
+    }
+    .accessibility-note {
+      background: #e7f3ff;
+      border: 1px solid #b3d7ff;
+      border-radius: 4px;
+      padding: 10px;
+      margin: 10px 0;
+      font-size: 14px;
+    }
+    .accessibility-note strong {
+      color: #007bff;
+    }
+  </style>
+</head>
+<body>
+  <h1>Magic ARIA Form Labels Test Page</h1>
+
+  <div class="accessibility-note">
+    <strong>Accessibility Testing:</strong> This page contains various form scenarios to test the AI form label generation system.
+    Use browser developer tools to inspect elements and see generated aria-label attributes after scanning.
+  </div>
+
+  <!-- Test Section 1: Simple form with ID/Name attributes -->
+  <div class="test-section">
+    <h2>🧪 Test 1: Simple Form with ID/Name Attributes</h2>
+    <p>This form demonstrates basic inputs with clear ID and name attributes that the AI should use for label generation.</p>
+
+    <form id="contact-form">
+      <label for="fullName">Full Name:</label>
+      <input type="text" id="fullName" name="fullName" placeholder="Enter your full name">
+
+      <label for="emailAddress">Email Address:</label>
+      <input type="email" id="emailAddress" name="emailAddress" placeholder="your.email@example.com">
+
+      <label for="phoneNumber">Phone Number:</label>
+      <input type="tel" id="phoneNumber" name="phoneNumber" placeholder="+1 (555) 123-4567">
+
+      <div class="submit-section">
+        <button type="submit">Send Message</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Test Section 2: Complex form with fieldsets -->
+  <div class="test-section">
+    <h2>🏗️ Test 2: Complex Form with Fieldsets</h2>
+    <p>This form shows proper semantic structure with fieldsets and legends, demonstrating context-aware label generation.</p>
+
+    <form id="registration-form">
+      <fieldset>
+        <legend>Personal Information</legend>
+
+        <div class="form-row">
+          <div>
+            <label for="firstName">First Name:</label>
+            <input type="text" id="firstName" name="firstName" placeholder="John">
+          </div>
+          <div>
+            <label for="lastName">Last Name:</label>
+            <input type="text" id="lastName" name="lastName" placeholder="Doe">
+          </div>
+        </div>
+
+        <label for="dateOfBirth">Date of Birth:</label>
+        <input type="date" id="dateOfBirth" name="dateOfBirth">
+      </fieldset>
+
+      <fieldset>
+        <legend>Contact Details</legend>
+
+        <label for="primaryEmail">Primary Email:</label>
+        <input type="email" id="primaryEmail" name="primaryEmail" placeholder="john.doe@example.com">
+
+        <label for="mobilePhone">Mobile Phone:</label>
+        <input type="tel" id="mobilePhone" name="mobilePhone" placeholder="+1 (555) 123-4567">
+
+        <label for="companyWebsite">Company Website:</label>
+        <input type="url" id="companyWebsite" name="companyWebsite" placeholder="https://example.com">
+      </fieldset>
+
+      <div class="submit-section">
+        <button type="submit">Register Account</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Test Section 3: Form without proper attributes (fallback scenarios) -->
+  <div class="test-section">
+    <h2>🔄 Test 3: Form Without Proper Attributes (Fallback)</h2>
+    <p>This form lacks ID and name attributes, testing the system's ability to generate labels from context and input types.</p>
+
+    <form id="feedback-form">
+      <h3>Product Feedback</h3>
+
+      <!-- These inputs have no ID, name, or surrounding context -->
+      <input type="text" placeholder="Your feedback here...">
+      <input type="email" placeholder="your.email@example.com">
+      <textarea rows="4" placeholder="Tell us more about your experience..."></textarea>
+
+      <div class="form-row">
+        <div>
+          <select>
+            <option value="">Select rating...</option>
+            <option value="5">⭐⭐⭐⭐⭐ Excellent</option>
+            <option value="4">⭐⭐⭐⭐ Good</option>
+            <option value="3">⭐⭐⭐ Average</option>
+            <option value="2">⭐⭐ Poor</option>
+            <option value="1">⭐ Terrible</option>
+          </select>
+        </div>
+        <div>
+          <input type="number" min="1" max="10" placeholder="Rate 1-10">
+        </div>
+      </div>
+
+      <div class="submit-section">
+        <button type="submit">Submit Feedback</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Test Section 4: Mixed scenarios -->
+  <div class="test-section">
+    <h2>🎭 Test 4: Mixed Scenarios</h2>
+    <p>This form combines various labeling scenarios to test the system's adaptability.</p>
+
+    <form id="mixed-form">
+      <h3>User Profile</h3>
+
+      <!-- Good attributes -->
+      <label for="username">Username:</label>
+      <input type="text" id="username" name="username" placeholder="Choose a username">
+
+      <!-- Only name attribute -->
+      <label for="displayName">Display Name:</label>
+      <input type="text" name="displayName" placeholder="How others see you">
+
+      <!-- Only ID attribute -->
+      <label for="userBio">Bio:</label>
+      <textarea id="userBio" rows="3" placeholder="Tell us about yourself..."></textarea>
+
+      <!-- No attributes, but good context -->
+      <p>Please select your preferences:</p>
+      <div class="form-row">
+        <div>
+          <label>Theme Preference:</label>
+          <select>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+            <option value="auto">Auto</option>
+          </select>
+        </div>
+        <div>
+          <label>Language:</label>
+          <select>
+            <option value="en">English</option>
+            <option value="es">Español</option>
+            <option value="fr">Français</option>
+            <option value="de">Deutsch</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- camelCase ID -->
+      <label for="notificationSettings">Notification Settings:</label>
+      <input type="text" id="notificationSettings" name="notificationSettings" placeholder="Configure notifications">
+
+      <!-- kebab-case name -->
+      <label for="privacy-level">Privacy Level:</label>
+      <input type="text" name="privacy-level" placeholder="Public, Friends, Private">
+
+      <div class="submit-section">
+        <button type="submit">Save Profile</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Test Section 5: Edge cases -->
+  <div class="test-section">
+    <h2>⚡ Test 5: Edge Cases</h2>
+    <p>This form tests various edge cases and complex scenarios.</p>
+
+    <form id="edge-case-form">
+      <h3>Advanced Settings</h3>
+
+      <!-- Hidden inputs (should be ignored) -->
+      <input type="hidden" name="csrf_token" value="abc123">
+      <input type="hidden" id="form_version" value="2.1">
+
+      <!-- Button inputs -->
+      <div class="form-row">
+        <div>
+          <input type="button" value="Click me!" onclick="alert('Button clicked!')">
+        </div>
+        <div>
+          <input type="submit" value="Save Changes">
+        </div>
+      </div>
+
+      <!-- Search input -->
+      <label for="searchQuery">Search:</label>
+      <input type="search" id="searchQuery" name="searchQuery" placeholder="Search for something...">
+
+      <!-- Range input -->
+      <label for="volumeLevel">Volume Level:</label>
+      <input type="range" id="volumeLevel" name="volumeLevel" min="0" max="100" value="50">
+
+      <!-- File input -->
+      <label for="profilePicture">Profile Picture:</label>
+      <input type="file" id="profilePicture" name="profilePicture" accept="image/*">
+
+      <!-- Multiple inputs with similar names -->
+      <fieldset>
+        <legend>Security Questions</legend>
+
+        <label for="question1">Question 1:</label>
+        <select id="question1" name="security_question_1">
+          <option value="">Select a question...</option>
+          <option value="pet">What was your first pet's name?</option>
+          <option value="school">What was the name of your elementary school?</option>
+          <option value="city">In what city were you born?</option>
+        </select>
+
+        <label for="answer1">Answer 1:</label>
+        <input type="text" id="answer1" name="security_answer_1" placeholder="Your answer">
+
+        <label for="question2">Question 2:</label>
+        <select id="question2" name="security_question_2">
+          <option value="">Select a question...</option>
+          <option value="mother">What is your mother's maiden name?</option>
+          <option value="street">What street did you grow up on?</option>
+          <option value="teacher">Who was your favorite teacher?</option>
+        </select>
+
+        <label for="answer2">Answer 2:</label>
+        <input type="text" id="answer2" name="security_answer_2" placeholder="Your answer">
+      </fieldset>
+
+      <div class="submit-section">
+        <button type="submit">Update Settings</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Test Section 6: Real-world e-commerce form -->
+  <div class="test-section">
+    <h2>🛒 Test 6: E-commerce Checkout Form</h2>
+    <p>This form simulates a real-world e-commerce scenario with various input types and complex structure.</p>
+
+    <form id="checkout-form">
+      <h3>Shipping Information</h3>
+
+      <div class="form-row">
+        <div>
+          <label for="shippingFirstName">First Name:</label>
+          <input type="text" id="shippingFirstName" name="shippingFirstName" placeholder="John">
+        </div>
+        <div>
+          <label for="shippingLastName">Last Name:</label>
+          <input type="text" id="shippingLastName" name="shippingLastName" placeholder="Doe">
+        </div>
+      </div>
+
+      <label for="shippingAddress">Street Address:</label>
+      <input type="text" id="shippingAddress" name="shippingAddress" placeholder="123 Main Street">
+
+      <div class="form-row">
+        <div>
+          <label for="shippingCity">City:</label>
+          <input type="text" id="shippingCity" name="shippingCity" placeholder="New York">
+        </div>
+        <div>
+          <label for="shippingState">State:</label>
+          <input type="text" id="shippingState" name="shippingState" placeholder="NY">
+        </div>
+        <div>
+          <label for="shippingZip">ZIP Code:</label>
+          <input type="text" id="shippingZip" name="shippingZip" placeholder="10001">
+        </div>
+      </div>
+
+      <h3>Payment Information</h3>
+
+      <label for="cardNumber">Card Number:</label>
+      <input type="text" id="cardNumber" name="cardNumber" placeholder="1234 5678 9012 3456">
+
+      <div class="form-row">
+        <div>
+          <label for="expiryMonth">Expiry Month:</label>
+          <select id="expiryMonth" name="expiryMonth">
+            <option value="">Month</option>
+            <option value="01">01 - January</option>
+            <option value="02">02 - February</option>
+            <option value="03">03 - March</option>
+            <option value="04">04 - April</option>
+            <option value="05">05 - May</option>
+            <option value="06">06 - June</option>
+            <option value="07">07 - July</option>
+            <option value="08">08 - August</option>
+            <option value="09">09 - September</option>
+            <option value="10">10 - October</option>
+            <option value="11">11 - November</option>
+            <option value="12">12 - December</option>
+          </select>
+        </div>
+        <div>
+          <label for="expiryYear">Expiry Year:</label>
+          <select id="expiryYear" name="expiryYear">
+            <option value="">Year</option>
+            <option value="2024">2024</option>
+            <option value="2025">2025</option>
+            <option value="2026">2026</option>
+            <option value="2027">2027</option>
+            <option value="2028">2028</option>
+          </select>
+        </div>
+        <div>
+          <label for="cvv">CVV:</label>
+          <input type="text" id="cvv" name="cvv" placeholder="123" maxlength="4">
+        </div>
+      </div>
+
+      <label for="billingAddress">Billing Address:</label>
+      <input type="text" id="billingAddress" name="billingAddress" placeholder="Same as shipping">
+
+      <h3>Order Notes</h3>
+      <label for="orderNotes">Special Instructions:</label>
+      <textarea id="orderNotes" name="orderNotes" rows="3" placeholder="Any special delivery instructions..."></textarea>
+
+      <div class="submit-section">
+        <button type="submit">Complete Order</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="accessibility-note">
+    <strong>Testing Instructions:</strong>
+    <ol>
+      <li>Open browser developer tools (F12)</li>
+      <li>Go to the Console tab</li>
+      <li>Load the Magic ARIA extension</li>
+      <li>Run an accessibility scan on this page</li>
+      <li>Check the Network tab to see AI requests</li>
+      <li>Inspect form elements to see generated aria-label attributes</li>
+    </ol>
+  </div>
+</body>
+</html>

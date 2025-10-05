@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Heading Structure Test Page</title>
+    <style>
+        .visual-heading {
+            font-size: 32px;
+            font-weight: bold;
+            color: #333;
+            margin: 20px 0 10px 0;
+            line-height: 1.2;
+        }
+        .fake-heading {
+            font-size: 24px;
+            text-transform: uppercase;
+            font-weight: 700;
+            color: #2c3e50;
+            margin: 15px 0 10px 0;
+        }
+        .styled-contact-heading {
+            font-size: 20px;
+            font-weight: bold;
+            margin: 30px 0 15px 0;
+            color: #2c3e50;
+            text-decoration: underline;
+        }
+        .section {
+            margin: 40px 0;
+            padding: 20px;
+            border: 1px solid #ccc;
+        }
+    </style>
+</head>
+<body>
+    <!-- Missing H1 - should be detected -->
+    <main>
+        <div class="visual-heading">Welcome to Our Site</div>
+
+        <section class="section">
+            <div class="fake-heading">About Us</div>
+            <p>This is the about section of our website. It contains information about our company and what we do.</p>
+        </section>
+
+        <!-- Proper heading structure starts here -->
+        <h1>Our Services</h1>
+
+        <section class="section">
+            <h2>Web Development</h2>
+            <p>We build modern, responsive websites using the latest technologies.</p>
+
+            <h3>Frontend Development</h3>
+            <p>Our frontend developers create beautiful and intuitive user interfaces.</p>
+
+            <h3>Backend Development</h3>
+            <p>We develop robust server-side applications and APIs.</p>
+        </section>
+
+        <section class="section">
+            <!-- Skipped level - should be detected as issue -->
+            <h4>Design Services</h4>
+            <p>We offer comprehensive design services for all your needs.</p>
+        </section>
+
+        <!-- Orphaned section without heading -->
+        <section class="section">
+            <p>This section has substantial content but no heading. It should be detected as an orphaned section that needs a heading.</p>
+            <p>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.</p>
+        </section>
+
+        <!-- Visual heading that should be semantic -->
+        <div class="styled-contact-heading">
+            Contact Information
+        </div>
+        <p>You can reach us at:</p>
+        <ul>
+            <li>Email: info@example.com</li>
+            <li>Phone: (555) 123-4567</li>
+            <li>Address: 123 Main St, City, State 12345</li>
+        </ul>
+
+    </main>
+
+    <script>
+        // Test page for heading structure analysis
+        console.log('Heading Structure Test Page Loaded');
+        console.log('Expected Issues to Detect:');
+        console.log('- Missing H1 at document start');
+        console.log('- Visual heading "Welcome to Our Site" should be H1');
+        console.log('- Visual heading "About Us" should be H2');
+        console.log('- Skipped heading level (H4 after H1)');
+        console.log('- Orphaned section without heading');
+        console.log('- Visual heading "Contact Information" should be H2');
+    </script>
+</body>
+</html>

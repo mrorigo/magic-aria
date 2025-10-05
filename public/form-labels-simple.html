@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simple Form Labels Test - Magic ARIA</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            line-height: 1.6;
+        }
+        .test-section {
+            margin: 40px 0;
+            padding: 20px;
+            border: 2px solid #333;
+            border-radius: 8px;
+        }
+        form {
+            display: grid;
+            gap: 15px;
+        }
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+        label {
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        input, textarea, select {
+            padding: 8px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        button {
+            padding: 12px 24px;
+            background: #007bff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        .test-case {
+            margin: 20px 0;
+            padding: 15px;
+            background: #f8f9fa;
+            border-left: 4px solid #007bff;
+        }
+        .test-case h4 {
+            margin-top: 0;
+            color: #007bff;
+        }
+    </style>
+</head>
+<body>
+    <h1>Simple Form Labels Test</h1>
+    <p>This page contains a minimal set of form inputs for testing the AI label generation feature.</p>
+
+    <div class="test-section">
+        <h2>Test Case 1: Basic Contact Form (Unlabeled Inputs)</h2>
+        <p>These inputs have no labels and should get AI-generated aria-label attributes.</p>
+
+        <form id="simple-contact-form">
+            <div>
+                <input type="text" id="fullName" name="fullName" placeholder="Enter your full name">
+            </div>
+
+            <div>
+                <input type="email" id="emailAddress" name="emailAddress" placeholder="your.email@example.com">
+            </div>
+
+            <div>
+                <input type="tel" id="phoneNumber" name="phoneNumber" placeholder="+1 (555) 123-4567">
+            </div>
+
+            <div>
+                <textarea id="message" name="message" rows="4" placeholder="Type your message here..."></textarea>
+            </div>
+
+            <div>
+                <select id="contactMethod" name="contactMethod">
+                    <option value="">How should we contact you?</option>
+                    <option value="email">Email</option>
+                    <option value="phone">Phone</option>
+                </select>
+            </div>
+
+            <button type="submit">Send Message</button>
+        </form>
+    </div>
+
+    <div class="test-section">
+        <h2>Test Case 2: Billing Address Form</h2>
+        <p>This form tests the specific billingAddress case that was problematic.</p>
+
+        <form id="billing-form">
+            <h3>Shipping Information</h3>
+
+            <div class="form-row">
+                <div>
+                    <input type="text" id="shippingFirstName" name="shippingFirstName" placeholder="John">
+                </div>
+                <div>
+                    <input type="text" id="shippingLastName" name="shippingLastName" placeholder="Doe">
+                </div>
+            </div>
+
+            <div>
+                <input type="text" id="shippingAddress" name="shippingAddress" placeholder="123 Main Street">
+            </div>
+
+            <h3>Payment Information</h3>
+
+            <div>
+                <input type="text" id="cardNumber" name="cardNumber" placeholder="1234 5678 9012 3456">
+            </div>
+
+            <div class="form-row">
+                <div>
+                    <select id="expiryMonth" name="expiryMonth">
+                        <option value="">Month</option>
+                        <option value="01">01 - January</option>
+                        <option value="02">02 - February</option>
+                    </select>
+                </div>
+                <div>
+                    <select id="expiryYear" name="expiryYear">
+                        <option value="">Year</option>
+                        <option value="2024">2024</option>
+                        <option value="2025">2025</option>
+                    </select>
+                </div>
+                <div>
+                    <input type="text" id="cvv" name="cvv" placeholder="123" maxlength="4">
+                </div>
+            </div>
+
+            <!-- This is the key test case - billingAddress without label -->
+            <div>
+                <input type="text" id="billingAddress" name="billingAddress" placeholder="Same as shipping">
+            </div>
+
+            <button type="submit">Complete Order</button>
+        </form>
+    </div>
+
+    <div class="test-section">
+        <h2>Test Case 3: Mixed Form with Some Labels</h2>
+        <p>This form has a mix of labeled and unlabeled inputs to test detection accuracy.</p>
+
+        <form id="mixed-form">
+            <!-- These have proper labels -->
+            <div>
+                <label for="labeledFirstName">First Name:</label>
+                <input type="text" id="labeledFirstName" name="labeledFirstName">
+            </div>
+
+            <!-- This one is unlabeled and should get AI label -->
+            <div>
+                <input type="text" id="lastName" name="lastName" placeholder="Doe">
+            </div>
+
+            <!-- Labeled -->
+            <div>
+                <label for="labeledEmail">Email Address:</label>
+                <input type="email" id="labeledEmail" name="labeledEmail">
+            </div>
+
+            <!-- Unlabeled - should get AI label -->
+            <div>
+                <input type="text" id="company" name="company" placeholder="Acme Corp">
+            </div>
+
+            <button type="submit">Submit</button>
+        </form>
+    </div>
+
+    <div class="test-section">
+        <h2>Debug Information</h2>
+        <p>Open browser developer tools (F12) and check the console for detailed logging of the AI form label generation process.</p>
+
+        <h3>Expected AI-Generated Labels:</h3>
+        <ul>
+            <li><code>fullName</code> → "Full Name"</li>
+            <li><code>emailAddress</code> → "Email Address"</li>
+            <li><code>phoneNumber</code> → "Phone Number"</li>
+            <li><code>message</code> → "Message"</li>
+            <li><code>contactMethod</code> → "Contact Method"</li>
+            <li><code>billingAddress</code> → "Billing Address" (Key test case!)</li>
+            <li><code>lastName</code> → "Last Name"</li>
+            <li><code>company</code> → "Company"</li>
+        </ul>
+
+        <h3>Debug Commands:</h3>
+        <p>You can run these in the browser console:</p>
+        <ul>
+            <li><code>window.debugFormAnalysis()</code> - Debug form analysis</li>
+            <li><code>window.verifyFormLabels()</code> - Verify all labels are applied</li>
+        </ul>
+    </div>
+
+    <script>
+        // Add debug functions to window for testing
+        window.debugFormAnalysis = function() {
+            console.log('🔍 Starting form analysis debug...');
+
+            // Find all inputs without aria-label
+            const unlabeledInputs = document.querySelectorAll('input:not([aria-label]), textarea:not([aria-label]), select:not([aria-label])');
+            console.log(`Found ${unlabeledInputs.length} unlabeled form controls`);
+
+            unlabeledInputs.forEach(input => {
+                console.log(`  - ${input.tagName}#${input.id}.${input.className}`, {
+                    id: input.id,
+                    name: input.name,
+                    type: input.type,
+                    placeholder: input.placeholder,
+                    hasAriaLabel: input.hasAttribute('aria-label'),
+                    ariaLabel: input.getAttribute('aria-label')
+                });
+            });
+        };
+
+        window.verifyFormLabels = function() {
+            console.log('✅ Verifying form labels...');
+
+            const allInputs = document.querySelectorAll('input, textarea, select');
+            let labeled = 0;
+            let unlabeled = 0;
+
+            allInputs.forEach(input => {
+                const hasLabel = input.hasAttribute('aria-label') || input.hasAttribute('aria-labelledby');
+                if (hasLabel) {
+                    console.log(`  ✅ ${input.tagName}#${input.id}: "${input.getAttribute('aria-label')}"`);
+                    labeled++;
+                } else {
+                    console.log(`  ❌ ${input.tagName}#${input.id}: No label`);
+                    unlabeled++;
+                }
+            });
+
+            console.log(`📊 Summary: ${labeled} labeled, ${unlabeled} unlabeled`);
+        };
+
+        // Auto-run debug info
+        console.log('🚀 Simple Form Labels Test Page Loaded');
+        console.log('📋 Run window.debugFormAnalysis() to see unlabeled inputs');
+        console.log('✅ Run window.verifyFormLabels() to verify AI-generated labels');
+    </script>
+</body>
+</html>

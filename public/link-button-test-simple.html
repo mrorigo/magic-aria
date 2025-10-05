@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Link/Button Aria-Label Test - Simple</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      margin: 20px;
+      background: #f5f5f5;
+      line-height: 1.6;
+    }
+    .container {
+      background: #fff;
+      padding: 20px;
+      border-radius: 8px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      margin-bottom: 20px;
+    }
+    h1 {
+      color: #333;
+      text-align: center;
+    }
+    h2 {
+      color: #666;
+      border-bottom: 2px solid #007bff;
+      padding-bottom: 10px;
+    }
+    .link-section, .button-section {
+      margin: 20px 0;
+      padding: 15px;
+      background: #f8f9fa;
+      border-radius: 6px;
+      border: 1px solid #dee2e6;
+    }
+    .links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 10px 0;
+    }
+    a {
+      display: inline-block;
+      padding: 8px 12px;
+      background: #007bff;
+      color: white;
+      text-decoration: none;
+      border-radius: 4px;
+      font-size: 14px;
+      transition: background-color 0.3s;
+    }
+    a:hover {
+      background: #0056b3;
+    }
+    .buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 10px 0;
+    }
+    button {
+      padding: 8px 16px;
+      background: #28a745;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      font-size: 14px;
+      cursor: pointer;
+      transition: background-color 0.3s;
+    }
+    button:hover {
+      background: #1e7e34;
+    }
+    .note {
+      background: #e7f3ff;
+      border: 1px solid #b3d7ff;
+      border-radius: 4px;
+      padding: 10px;
+      margin: 10px 0;
+      font-size: 14px;
+    }
+    .note strong {
+      color: #007bff;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Link/Button Aria-Label Test</h1>
+
+    <div class="note">
+      <strong>Simple Test Page:</strong> This page contains basic link and button scenarios for testing aria-label generation.
+    </div>
+
+    <!-- Generic Links Section -->
+    <div class="link-section">
+      <h2>🔗 Generic Links</h2>
+      <div class="links">
+        <a href="/contact">Click Here</a>
+        <a href="/about">Read More</a>
+        <a href="/services">Learn</a>
+        <a href="/download">Here</a>
+        <a href="/more-info">More</a>
+      </div>
+    </div>
+
+    <!-- File Download Links -->
+    <div class="link-section">
+      <h2>📁 Download Links</h2>
+      <div class="links">
+        <a href="/files/guide.pdf">Download Guide</a>
+        <a href="/files/manual.docx">Click Here</a>
+        <a href="/files/data.xlsx">Download</a>
+      </div>
+    </div>
+
+    <!-- Generic Buttons Section -->
+    <div class="button-section">
+      <h2>🔘 Generic Buttons</h2>
+      <div class="buttons">
+        <button type="submit"></button>
+        <button>Submit</button>
+        <button>Save</button>
+        <button>Send</button>
+      </div>
+    </div>
+
+    <!-- Context-based Elements -->
+    <div class="link-section">
+      <h2>📝 Article Context</h2>
+      <h3>Web Accessibility Tips</h3>
+      <p>Web accessibility improves user experience for everyone. <a href="/blog/accessibility-guide">Read More</a> about best practices.</p>
+      <p>For more information, <a href="/contact">contact us</a> or <a href="/services">learn about our services</a>.</p>
+    </div>
+
+    <div class="button-section">
+      <h2>⚡ Action Buttons</h2>
+      <div class="buttons">
+        <button onclick="alert('Modal opened')">Open</button>
+        <button onclick="alert('Menu toggled')">Menu</button>
+        <button>Download</button>
+      </div>
+    </div>
+
+    <div class="note">
+      <strong>Testing:</strong> Use Magic ARIA extension to scan this page and check generated aria-label attributes.
+    </div>
+  </div>
+
+  <script>
+    // Simple test functions
+    function testAlert(message) {
+      alert(message);
+    }
+  </script>
+</body>
+</html>

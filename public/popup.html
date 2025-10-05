@@ -102,6 +102,106 @@
       color: #333;
     }
 
+    .domain-section {
+      background: white;
+      padding: 12px;
+      border-radius: 6px;
+      margin-bottom: 16px;
+      border: 1px solid #e9ecef;
+    }
+
+    .domain-info {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .domain-label {
+      font-size: 12px;
+      color: #666;
+      font-weight: bold;
+    }
+
+    .domain-value {
+      font-size: 14px;
+      color: #333;
+      font-weight: bold;
+      font-family: monospace;
+    }
+
+    .toggle-section {
+      margin-bottom: 16px;
+    }
+
+    .toggle-group {
+      background: white;
+      padding: 12px;
+      border-radius: 6px;
+      margin-bottom: 12px;
+      border: 1px solid #e9ecef;
+    }
+
+    .toggle-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .toggle-label {
+      font-size: 12px;
+      color: #666;
+      font-weight: bold;
+    }
+
+    .status-indicator {
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 3px;
+      font-weight: bold;
+    }
+
+    .status-indicator.enabled {
+      background: #d4edda;
+      color: #155724;
+    }
+
+    .status-indicator.disabled {
+      background: #f8d7da;
+      color: #721c24;
+    }
+
+    .toggle-button {
+      width: 100%;
+      padding: 8px 12px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      background: #f8f9fa;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .toggle-button:hover {
+      background: #e9ecef;
+    }
+
+    .toggle-button.enabled {
+      background: #e8f5e8;
+      border-color: #28a745;
+      color: #155724;
+    }
+
+    .toggle-button.disabled {
+      background: #fce8e8;
+      border-color: #dc3545;
+      color: #721c24;
+    }
+
+    .toggle-text {
+      font-size: 12px;
+      font-weight: bold;
+    }
+
     .footer {
       margin-top: 16px;
       text-align: center;
@@ -116,16 +216,54 @@
     <h1>Magic ARIA</h1>
   </div>
 
+  <!-- Domain Information Section -->
+  <div class="domain-section">
+    <div class="domain-info">
+      <div class="domain-label">Current Domain:</div>
+      <div id="currentDomain" class="domain-value">Loading...</div>
+    </div>
+  </div>
+
+  <!-- Toggle Controls Section -->
+  <div class="toggle-section">
+    <!-- Master Toggle -->
+    <div class="toggle-group">
+      <div class="toggle-header">
+        <span class="toggle-label">Global Control</span>
+        <div class="toggle-status">
+          <span id="masterStatus" class="status-indicator">Loading...</span>
+        </div>
+      </div>
+      <button id="masterToggle" class="button toggle-button">
+        <span class="toggle-text">Enable Extension</span>
+      </button>
+    </div>
+
+    <!-- Domain Toggle -->
+    <div class="toggle-group">
+      <div class="toggle-header">
+        <span class="toggle-label">This Domain</span>
+        <div class="toggle-status">
+          <span id="domainStatus" class="status-indicator">Loading...</span>
+        </div>
+      </div>
+      <button id="domainToggle" class="button toggle-button">
+        <span class="toggle-text">Enable for This Domain</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Main Status Display -->
   <div id="status" class="status">
     <!-- Status will be populated by JavaScript -->
   </div>
 
   <button id="scanButton" class="button primary">Scan Current Page</button>
-  <button id="toggleButton" class="button secondary">Toggle Extension</button>
 
+  <!-- Stats Section -->
   <div class="stats">
     <div class="stat-item">
-      <span class="stat-label">Status:</span>
+      <span class="stat-label">Extension Status:</span>
       <span id="extensionStatus" class="stat-value">Loading...</span>
     </div>
     <div class="stat-item">

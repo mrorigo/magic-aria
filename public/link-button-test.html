@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Magic ARIA Link/Button Aria-Label Test Page</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      margin: 20px;
+      background: #f5f5f5;
+      line-height: 1.6;
+    }
+    .test-section {
+      background: #fff;
+      padding: 20px;
+      border-radius: 8px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      margin-bottom: 20px;
+    }
+    .test-section h2 {
+      margin-top: 0;
+      color: #333;
+      border-bottom: 2px solid #007bff;
+      padding-bottom: 10px;
+    }
+    .test-section h3 {
+      color: #666;
+      margin-top: 20px;
+    }
+    .link-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 15px;
+      margin: 15px 0;
+    }
+    .link-card {
+      background: #f8f9fa;
+      padding: 15px;
+      border-radius: 6px;
+      border: 1px solid #dee2e6;
+    }
+    .link-card h4 {
+      margin-top: 0;
+      color: #495057;
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .link-list {
+      list-style: none;
+      padding: 0;
+      margin: 10px 0;
+    }
+    .link-list li {
+      margin: 8px 0;
+    }
+    .link-list a {
+      display: inline-block;
+      padding: 8px 12px;
+      background: #007bff;
+      color: white;
+      text-decoration: none;
+      border-radius: 4px;
+      font-size: 14px;
+      transition: background-color 0.3s;
+    }
+    .link-list a:hover {
+      background: #0056b3;
+    }
+    .button-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 15px;
+      margin: 15px 0;
+    }
+    .button-card {
+      background: #f8f9fa;
+      padding: 15px;
+      border-radius: 6px;
+      border: 1px solid #dee2e6;
+      text-align: center;
+    }
+    .button-card h4 {
+      margin-top: 0;
+      color: #495057;
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .button-list {
+      list-style: none;
+      padding: 0;
+      margin: 10px 0;
+    }
+    .button-list li {
+      margin: 8px 0;
+    }
+    .button-list button {
+      padding: 8px 16px;
+      background: #28a745;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      font-size: 14px;
+      cursor: pointer;
+      transition: background-color 0.3s;
+    }
+    .button-list button:hover {
+      background: #1e7e34;
+    }
+    .context-section {
+      background: #fff3cd;
+      border: 1px solid #ffeaa7;
+      border-radius: 4px;
+      padding: 15px;
+      margin: 15px 0;
+    }
+    .context-section h4 {
+      margin-top: 0;
+      color: #856404;
+    }
+    .accessibility-note {
+      background: #e7f3ff;
+      border: 1px solid #b3d7ff;
+      border-radius: 4px;
+      padding: 10px;
+      margin: 10px 0;
+      font-size: 14px;
+    }
+    .accessibility-note strong {
+      color: #007bff;
+    }
+  </style>
+</head>
+<body>
+  <h1>Magic ARIA Link/Button Aria-Label Test Page</h1>
+
+  <div class="accessibility-note">
+    <strong>Accessibility Testing:</strong> This page contains various link and button scenarios to test the AI aria-label generation system.
+    Use browser developer tools to inspect elements and see generated aria-label attributes after scanning.
+  </div>
+
+  <!-- Test Section 1: Generic Link Text Patterns -->
+  <div class="test-section">
+    <h2>🔗 Test 1: Generic Link Text Patterns</h2>
+    <p>This section tests common generic link text patterns that need descriptive aria-labels.</p>
+
+    <div class="link-grid">
+      <div class="link-card">
+        <h4>Click Here Links</h4>
+        <ul class="link-list">
+          <li><a href="/contact">Click Here</a> (Contact page)</li>
+          <li><a href="/about">Click Here</a> (About page)</li>
+          <li><a href="/services">Click Here</a> (Services page)</li>
+          <li><a href="#section1">Click Here</a> (Scroll to section)</li>
+        </ul>
+      </div>
+
+      <div class="link-card">
+        <h4>Read More Links</h4>
+        <ul class="link-list">
+          <li><a href="/blog/post1">Read More</a> (Blog post)</li>
+          <li><a href="/news/article1">Read More</a> (News article)</li>
+          <li><a href="/case-study1">Read More</a> (Case study)</li>
+        </ul>
+      </div>
+
+      <div class="link-card">
+        <h4>Learn More Links</h4>
+        <ul class="link-list">
+          <li><a href="/services">Learn</a> (Services)</li>
+          <li><a href="/products">Learn More</a> (Products)</li>
+          <li><a href="/pricing">Learn More</a> (Pricing)</li>
+        </ul>
+      </div>
+
+      <div class="link-card">
+        <h4>Other Generic Links</h4>
+        <ul class="link-list">
+          <li><a href="/download">Here</a> (Download link)</li>
+          <li><a href="/more-info">More</a> (More information)</li>
+          <li><a href="/link">Link</a> (Generic link)</li>
+          <li><a href="/this">This</a> (Context-dependent)</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- Test Section 2: Generic Buttons -->
+  <div class="test-section">
+    <h2>🔘 Test 2: Generic Buttons</h2>
+    <p>This section tests buttons that need descriptive aria-labels for accessibility.</p>
+
+    <div class="button-grid">
+      <div class="button-card">
+        <h4>Empty Buttons</h4>
+        <ul class="button-list">
+          <li><button type="submit"></button> (Form submit)</li>
+          <li><button onclick="alert('Action!')"></button> (Action button)</li>
+          <li><button title="Save changes"></button> (Save button)</li>
+        </ul>
+      </div>
+
+      <div class="button-card">
+        <h4>Generic Button Text</h4>
+        <ul class="button-list">
+          <li><button>Submit</button> (Generic submit)</li>
+          <li><button>Save</button> (Generic save)</li>
+          <li><button>Send</button> (Generic send)</li>
+          <li><button>Go</button> (Generic go)</li>
+        </ul>
+      </div>
+
+      <div class="button-card">
+        <h4>Context-Dependent Buttons</h4>
+        <ul class="button-list">
+          <li>
+            <div class="context-section">
+              <h4>Newsletter Signup</h4>
+              <p>Stay updated with our latest news and updates.</p>
+              <button>Subscribe</button>
+            </div>
+          </li>
+          <li>
+            <div class="context-section">
+              <h4>Download Section</h4>
+              <p>Get our comprehensive guide in PDF format.</p>
+              <button>Download</button>
+            </div>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- Test Section 3: File Download Links -->
+  <div class="test-section">
+    <h2>📁 Test 3: File Download Links</h2>
+    <p>This section tests links that download files and need appropriate aria-labels.</p>
+
+    <div class="link-grid">
+      <div class="link-card">
+        <h4>Document Downloads</h4>
+        <ul class="link-list">
+          <li><a href="/files/guide.pdf">Download Guide</a> (PDF)</li>
+          <li><a href="/files/manual.docx">Get Manual</a> (Word doc)</li>
+          <li><a href="/files/checklist.txt">Download Checklist</a> (Text)</li>
+          <li><a href="/files/presentation.pptx">View Presentation</a> (PowerPoint)</li>
+        </ul>
+      </div>
+
+      <div class="link-card">
+        <h4>Generic Download Links</h4>
+        <ul class="link-list">
+          <li><a href="/files/report.pdf">Click Here</a> (PDF report)</li>
+          <li><a href="/files/data.xlsx">Download</a> (Excel file)</li>
+          <li><a href="/files/template.zip">Here</a> (ZIP archive)</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- Test Section 4: Navigation and Menu Links -->
+  <div class="test-section">
+    <h2>🧭 Test 4: Navigation and Menu Links</h2>
+    <p>This section tests navigation links and menu items that need clear aria-labels.</p>
+
+    <div class="context-section">
+      <h4>Main Navigation</h4>
+      <nav>
+        <ul class="link-list">
+          <li><a href="/">Home</a></li>
+          <li><a href="/about">About</a></li>
+          <li><a href="/services">Services</a></li>
+          <li><a href="/contact">Contact</a></li>
+        </ul>
+      </nav>
+    </div>
+
+    <div class="link-grid">
+      <div class="link-card">
+        <h4>Breadcrumb Navigation</h4>
+        <ul class="link-list">
+          <li><a href="/">Home</a> > <a href="/products">Products</a> > <a href="/products/category1">Category 1</a></li>
+        </ul>
+      </div>
+
+      <div class="link-card">
+        <h4>Footer Links</h4>
+        <ul class="link-list">
+          <li><a href="/privacy">Privacy Policy</a></li>
+          <li><a href="/terms">Terms of Service</a></li>
+          <li><a href="/support">Support</a></li>
+          <li><a href="/sitemap">Sitemap</a></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- Test Section 5: Action Links and Buttons -->
+  <div class="test-section">
+    <h2>⚡ Test 5: Action Links and Buttons</h2>
+    <p>This section tests various action-oriented links and buttons.</p>
+
+    <div class="context-section">
+      <h4>User Actions</h4>
+      <div class="link-grid">
+        <div class="link-card">
+          <h4>Account Actions</h4>
+          <ul class="link-list">
+            <li><a href="/login">Login</a></li>
+            <li><a href="/register">Register</a></li>
+            <li><a href="/logout">Logout</a></li>
+            <li><a href="/profile">Profile</a></li>
+          </ul>
+        </div>
+
+        <div class="link-card">
+          <h4>Shopping Actions</h4>
+          <ul class="link-list">
+            <li><a href="/cart">View Cart</a></li>
+            <li><a href="/wishlist">Wishlist</a></li>
+            <li><a href="/checkout">Checkout</a></li>
+          </ul>
+        </div>
+
+        <div class="link-card">
+          <h4>Content Actions</h4>
+          <ul class="link-list">
+            <li><a href="/share">Share</a></li>
+            <li><a href="/print">Print</a></li>
+            <li><a href="/bookmark">Bookmark</a></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="context-section">
+      <h4>Form Actions</h4>
+      <form>
+        <div class="form-row">
+          <div>
+            <label>Email:</label>
+            <input type="email" placeholder="your.email@example.com">
+          </div>
+          <div>
+            <label>Message:</label>
+            <input type="text" placeholder="Your message">
+          </div>
+        </div>
+        <div class="button-grid">
+          <div class="button-card">
+            <ul class="button-list">
+              <li><button type="submit">Send</button></li>
+              <li><button type="reset">Clear</button></li>
+              <li><button type="button">Cancel</button></li>
+            </ul>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Test Section 6: Complex Context Scenarios -->
+  <div class="test-section">
+    <h2>🎭 Test 6: Complex Context Scenarios</h2>
+    <p>This section tests links and buttons in complex contextual scenarios.</p>
+
+    <div class="context-section">
+      <h3>Article Context</h3>
+      <h2>10 Tips for Better Web Accessibility</h2>
+      <p>Web accessibility is crucial for creating inclusive digital experiences. Here are some essential tips to improve your website's accessibility.</p>
+
+      <p>In our <a href="/blog/accessibility-guide">comprehensive accessibility guide</a>, we cover everything you need to know about WCAG compliance and best practices.</p>
+
+      <div class="link-card">
+        <ul class="link-list">
+          <li><a href="/blog/accessibility-guide">Read More</a> (Full guide)</li>
+          <li><a href="/blog/accessibility-guide#section2">Learn</a> (WCAG section)</li>
+          <li><a href="/contact">Contact</a> (Get help)</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="context-section">
+      <h3>Product Context</h3>
+      <h2>Magic ARIA Accessibility Tool</h2>
+      <p>Our revolutionary browser extension uses AI to automatically improve web accessibility.</p>
+
+      <div class="button-grid">
+        <div class="button-card">
+          <ul class="button-list">
+            <li><button>Download</button> (Chrome extension)</li>
+            <li><button>Learn More</button> (Product features)</li>
+            <li><button>Get Started</button> (Quick start guide)</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="context-section">
+      <h3>E-commerce Context</h3>
+      <h2>Premium Web Development Course</h2>
+      <p>Master modern web development with our comprehensive online course.</p>
+
+      <div class="link-grid">
+        <div class="link-card">
+          <h4>Course Actions</h4>
+          <ul class="link-list">
+            <li><a href="/course/enroll">Enroll Now</a></li>
+            <li><a href="/course/preview">Preview</a></li>
+            <li><a href="/course/curriculum">View Curriculum</a></li>
+            <li><a href="/course/reviews">Read Reviews</a></li>
+          </ul>
+        </div>
+
+        <div class="link-card">
+          <h4>Generic Actions</h4>
+          <ul class="link-list">
+            <li><a href="/course/enroll">Here</a> (Enroll)</li>
+            <li><a href="/course/preview">Click Here</a> (Preview)</li>
+            <li><a href="/course/curriculum">More</a> (Curriculum)</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Test Section 7: External Links -->
+  <div class="test-section">
+    <h2>🌐 Test 7: External Links</h2>
+    <p>This section tests external links that need appropriate aria-labels.</p>
+
+    <div class="link-grid">
+      <div class="link-card">
+        <h4>Social Media Links</h4>
+        <ul class="link-list">
+          <li><a href="https://twitter.com/example">Follow Us</a> (Twitter)</li>
+          <li><a href="https://facebook.com/example">Like Us</a> (Facebook)</li>
+          <li><a href="https://linkedin.com/company/example">Connect</a> (LinkedIn)</li>
+          <li><a href="https://instagram.com/example">Follow</a> (Instagram)</li>
+        </ul>
+      </div>
+
+      <div class="link-card">
+        <h4>Generic External Links</h4>
+        <ul class="link-list">
+          <li><a href="https://example.com">Click Here</a> (External site)</li>
+          <li><a href="https://partner.com">Learn More</a> (Partner site)</li>
+          <li><a href="https://resource.com">Read More</a> (Resource site)</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- Test Section 8: Edge Cases -->
+  <div class="test-section">
+    <h2>⚡ Test 8: Edge Cases</h2>
+    <p>This section tests various edge cases and complex scenarios.</p>
+
+    <div class="context-section">
+      <h4>JavaScript-Enhanced Elements</h4>
+      <div class="link-grid">
+        <div class="link-card">
+          <ul class="link-list">
+            <li><a href="#" onclick="openModal()">Open Modal</a></li>
+            <li><a href="#" onclick="toggleMenu()">Toggle Menu</a></li>
+            <li><button onclick="showTooltip()">Show Info</button></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="context-section">
+      <h4>Dynamic Content</h4>
+      <div id="dynamic-content">
+        <p>Click <a href="/dynamic-page">here</a> to learn more about our services.</p>
+        <p>For more information, <a href="/contact">contact us</a> today.</p>
+      </div>
+    </div>
+
+    <div class="context-section">
+      <h4>ARIA-Enhanced Elements</h4>
+      <div class="link-grid">
+        <div class="link-card">
+          <ul class="link-list">
+            <li><a href="/dashboard" aria-label="Go to user dashboard">Dashboard</a></li>
+            <li><button aria-label="Open user menu">Menu</button></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="accessibility-note">
+    <strong>Testing Instructions:</strong>
+    <ol>
+      <li>Open browser developer tools (F12)</li>
+      <li>Go to the Console tab</li>
+      <li>Load the Magic ARIA extension</li>
+      <li>Run an accessibility scan on this page</li>
+      <li>Check the Network tab to see AI requests</li>
+      <li>Inspect link and button elements to see generated aria-label attributes</li>
+      <li>Test different link/button types and contexts</li>
+    </ol>
+  </div>
+
+  <script>
+    // Helper functions for testing
+    function openModal() {
+      alert('Modal would open here');
+    }
+
+    function toggleMenu() {
+      alert('Menu would toggle here');
+    }
+
+    function showTooltip() {
+      alert('Tooltip would show here');
+    }
+  </script>
+</body>
+</html>
