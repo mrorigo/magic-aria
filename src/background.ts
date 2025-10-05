@@ -255,8 +255,7 @@ async function handleUpdateSettings(
 
     // Notify content scripts about settings change
     notifyContentScripts({
-      type: 'EXTENSION_STATE' as any,
-      isEnabled: currentState.isEnabled,
+      type: 'SETTINGS_UPDATE' as any,
       settings: updatedSettings,
       timestamp: Date.now()
     } as any)

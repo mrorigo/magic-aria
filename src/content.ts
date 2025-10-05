@@ -979,6 +979,70 @@ console.log('Magic ARIA content script loaded')
 
 let currentUrl = window.location.href
 
+// Track URL changes for SPA navigation
+let lastUrl = currentUrl
+const urlObserver = new MutationObserver(() => {
+  const newUrl = window.location.href
+  if (newUrl !== lastUrl) {
+    console.log('🔄 URL changed detected:', lastUrl, '->', newUrl)
+    lastUrl = newUrl
+    currentUrl = newUrl
+
+    // Trigger auto-scan for the new page
+    setTimeout(() => {
+      checkAndTriggerAutoScan()
+    }, 500) // Small delay for SPA transitions
+  }
+})
+
+// Start observing for URL changes
+urlObserver.observe(document, { subtree: true, childList: true })
+
+// Handle browser navigation (back/forward buttons, direct URL changes)
+window.addEventListener('popstate', () => {
+  const newUrl = window.location.href
+  if (newUrl !== lastUrl) {
+    console.log('🔄 Browser navigation detected:', lastUrl, '->', newUrl)
+    lastUrl = newUrl
+    currentUrl = newUrl
+
+    // Trigger auto-scan for the new page
+    setTimeout(() => {
+      checkAndTriggerAutoScan()
+    }, 500)
+  }
+})
+
+// Handle pushState/replaceState changes (SPA navigation)
+const originalPushState = history.pushState
+const originalReplaceState = history.replaceState
+
+history.pushState = function(...args) {
+  originalPushState.apply(history, args)
+  setTimeout(() => {
+    const newUrl = window.location.href
+    if (newUrl !== lastUrl) {
+      console.log('🔄 pushState navigation detected:', lastUrl, '->', newUrl)
+      lastUrl = newUrl
+      currentUrl = newUrl
+      checkAndTriggerAutoScan()
+    }
+  }, 100)
+}
+
+history.replaceState = function(...args) {
+  originalReplaceState.apply(history, args)
+  setTimeout(() => {
+    const newUrl = window.location.href
+    if (newUrl !== lastUrl) {
+      console.log('🔄 replaceState navigation detected:', lastUrl, '->', newUrl)
+      lastUrl = newUrl
+      currentUrl = newUrl
+      checkAndTriggerAutoScan()
+    }
+  }, 100)
+}
+
 // Initialize content script when DOM is ready
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', initializeContentScript)
@@ -989,19 +1053,22 @@ if (document.readyState === 'loading') {
 async function initializeContentScript(): Promise<void> {
   console.log('Initializing Magic ARIA content script for:', currentUrl)
 
-  // // Wait a bit to ensure DOM is fully loaded, including images
-  // await new Promise(resolve => setTimeout(resolve, 100))
+  // Wait a bit to ensure DOM is fully loaded, including images
+  await new Promise(resolve => setTimeout(resolve, 100))
 
-  // console.log('🔍 DOM Status Check:')
-  // console.log(`   📄 Document readyState: ${document.readyState}`)
-  // console.log(`   🖼️ Images found: ${document.querySelectorAll('img').length}`)
-  // console.log(`   📊 All elements: ${document.querySelectorAll('*').length}`)
+  console.log('🔍 DOM Status Check:')
+  console.log(`   📄 Document readyState: ${document.readyState}`)
+  console.log(`   🖼️ Images found: ${document.querySelectorAll('img').length}`)
+  console.log(`   📊 All elements: ${document.querySelectorAll('*').length}`)
 
-  // // Log all images currently in DOM
-  // const images = document.querySelectorAll('img')
-  // images.forEach((img, index) => {
-  //   console.log(`   🖼️ Image ${index + 1}: src="${img.src}", alt="${img.getAttribute('alt') || '[no alt]'}"`)
-  // })
+  // Log all images currently in DOM
+  const images = document.querySelectorAll('img')
+  images.forEach((img, index) => {
+    console.log(`   🖼️ Image ${index + 1}: src="${img.src}", alt="${img.getAttribute('alt') || '[no alt]'}"`)
+  })
+
+  // Check if auto-scanning should be triggered
+  await checkAndTriggerAutoScan()
 
   // Notify background script that content script is ready
   const readyMessage: ContentScriptReady = {
@@ -1015,6 +1082,145 @@ async function initializeContentScript(): Promise<void> {
   })
 
   console.log('✅ Content script initialization completed')
+}
+
+// Auto-scan state management
+let isAutoScanInProgress = false
+let lastAutoScanUrl = ''
+let autoScanTimeout: number | null = null
+
+/**
+ * Check if auto-scanning is enabled and trigger scan if appropriate
+ */
+async function checkAndTriggerAutoScan(): Promise<void> {
+  try {
+    console.log('🔍 Checking if auto-scan should be triggered...')
+
+    // Prevent duplicate scans for the same URL
+    if (isAutoScanInProgress || lastAutoScanUrl === currentUrl) {
+      console.log('ℹ️ Auto-scan skipped: scan in progress or same URL')
+      return
+    }
+
+    // Get extension settings to check if auto-scan is enabled
+    const settings = await getExtensionSettings()
+
+    if (!settings.autoScan) {
+      console.log('ℹ️ Auto-scan disabled in settings')
+      return
+    }
+
+    // Check if domain is enabled
+    const domain = extractDomainFromUrl(currentUrl)
+    const domainEnabled = await checkDomainEnabled(domain)
+
+    if (!domainEnabled) {
+      console.log(`ℹ️ Auto-scan skipped: domain ${domain} is disabled`)
+      return
+    }
+
+    console.log(`🚀 Auto-scan conditions met: autoScan=${settings.autoScan}, domain=${domain} enabled=${domainEnabled}`)
+
+    // Set up delayed auto-scan to ensure page is fully loaded
+    const scanDelay = settings.scanDelay || 1000
+
+    if (autoScanTimeout) {
+      clearTimeout(autoScanTimeout)
+    }
+
+    autoScanTimeout = setTimeout(async () => {
+      await performAutoScan()
+    }, scanDelay)
+
+    console.log(`⏰ Auto-scan scheduled in ${scanDelay}ms`)
+
+  } catch (error) {
+    console.error('❌ Error checking auto-scan conditions:', error)
+  }
+}
+
+/**
+ * Perform automatic scan of the current page
+ */
+async function performAutoScan(): Promise<void> {
+  try {
+    if (isAutoScanInProgress) {
+      console.log('ℹ️ Auto-scan skipped: another scan already in progress')
+      return
+    }
+
+    console.log('🚀 Starting automatic accessibility scan...')
+    isAutoScanInProgress = true
+    lastAutoScanUrl = currentUrl
+
+    // Perform the scan using the existing scanning mechanism
+    const scanResults = await domAnalyzer.scanPage('full')
+
+    console.log(`✅ Auto-scan completed: Found ${scanResults.issues.length} issues`)
+
+    // Send results to background script for storage and popup notification
+    const scanResult: ScanResult = {
+      type: 'SCAN_RESULT',
+      elements: scanResults.issues,
+      metadata: scanResults.metadata,
+      success: true
+    }
+
+    // Notify background script about the auto-scan results
+    chrome.runtime.sendMessage(scanResult).catch(error => {
+      console.warn('Failed to notify background script of auto-scan results:', error)
+    })
+
+  } catch (error) {
+    console.error('❌ Error during auto-scan:', error)
+  } finally {
+    isAutoScanInProgress = false
+  }
+}
+
+/**
+ * Get extension settings from storage
+ */
+async function getExtensionSettings(): Promise<{ autoScan: boolean; scanDelay: number }> {
+  return new Promise((resolve) => {
+    chrome.storage.local.get(['settings'], (result) => {
+      const settings = result.settings || {}
+      resolve({
+        autoScan: settings.autoScan || false,
+        scanDelay: settings.scanDelay || 1000
+      })
+    })
+  })
+}
+
+/**
+ * Check if a domain is enabled for scanning
+ */
+async function checkDomainEnabled(domain: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    chrome.storage.local.get(['domainSettings'], (result) => {
+      const domainSettings = result.domainSettings || {}
+
+      if (domainSettings[domain]) {
+        resolve(domainSettings[domain].enabled !== false) // Default to enabled
+      } else {
+        // No specific setting means domain is enabled by default
+        resolve(true)
+      }
+    })
+  })
+}
+
+/**
+ * Extract domain from URL
+ */
+function extractDomainFromUrl(url: string): string {
+  try {
+    const urlObj = new URL(url)
+    return urlObj.hostname
+  } catch {
+    return 'unknown'
+  }
 }
 
 // Listen for messages from background script
@@ -1041,6 +1247,10 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 
       case 'EXTENSION_STATE':
         handleExtensionStateChange(message, sendResponse)
+        break
+
+      case 'SETTINGS_UPDATE':
+        handleSettingsUpdate(message, sendResponse)
         break
 
       case 'GENERATE_ALT_TEXT':
@@ -1313,9 +1523,20 @@ function handleDomainStateUpdate(message: any, sendResponse: (response: any) => 
     if (isEnabled) {
       console.log(`Magic ARIA enabled for domain: ${domain}`)
       // Content script can continue normal operation
+      // Trigger auto-scan if we're on this domain and auto-scan is enabled
+      if (extractDomainFromUrl(currentUrl) === domain) {
+        console.log('🔄 Domain enabled - checking if auto-scan should run...')
+        checkAndTriggerAutoScan()
+      }
     } else {
       console.log(`Magic ARIA disabled for domain: ${domain}`)
       // Content script should minimize activity for this domain
+      // Cancel any pending auto-scan for this domain
+      if (extractDomainFromUrl(currentUrl) === domain && autoScanTimeout) {
+        clearTimeout(autoScanTimeout)
+        autoScanTimeout = null
+        console.log('⏹️ Cancelled pending auto-scan for disabled domain')
+      }
     }
 
     sendResponse({ type: 'SUCCESS', data: { processed: true } })
@@ -1336,15 +1557,63 @@ function handleExtensionStateChange(message: any, sendResponse: (response: any) 
     if (isEnabled) {
       console.log('Magic ARIA extension enabled globally')
       // Content script can continue normal operation
+      // Check if auto-scan should be triggered
+      checkAndTriggerAutoScan()
     } else {
       console.log('Magic ARIA extension disabled globally')
       // Content script should minimize activity globally
+      // Cancel any pending auto-scan
+      if (autoScanTimeout) {
+        clearTimeout(autoScanTimeout)
+        autoScanTimeout = null
+        console.log('⏹️ Cancelled pending auto-scan due to global disable')
+      }
     }
 
     sendResponse({ type: 'SUCCESS', data: { processed: true } })
   } catch (error) {
     console.error('Error handling extension state change:', error)
     sendErrorResponse(sendResponse, 'EXTENSION_STATE_CHANGE_ERROR', (error as Error).message)
+  }
+}
+
+// Handle settings updates
+function handleSettingsUpdate(message: any, sendResponse: (response: any) => void): void {
+  try {
+    console.log('Content script received settings update:', message)
+
+    const newSettings = message.settings
+
+    if (newSettings) {
+      // Check if autoScan setting changed
+      if (typeof newSettings.autoScan === 'boolean') {
+        console.log(`🔄 Auto-scan setting changed to: ${newSettings.autoScan}`)
+
+        if (newSettings.autoScan) {
+          // Auto-scan enabled - trigger scan if conditions are met
+          console.log('🚀 Auto-scan enabled - checking if scan should run...')
+          checkAndTriggerAutoScan()
+        } else {
+          // Auto-scan disabled - cancel any pending scans
+          if (autoScanTimeout) {
+            clearTimeout(autoScanTimeout)
+            autoScanTimeout = null
+            console.log('⏹️ Cancelled pending auto-scan due to setting change')
+          }
+        }
+      }
+
+      // Check if scanDelay setting changed
+      if (typeof newSettings.scanDelay === 'number') {
+        console.log(`🔄 Scan delay changed to: ${newSettings.scanDelay}ms`)
+        // If there's a pending auto-scan, it will use the new delay when rescheduled
+      }
+    }
+
+    sendResponse({ type: 'SUCCESS', data: { processed: true } })
+  } catch (error) {
+    console.error('Error handling settings update:', error)
+    sendErrorResponse(sendResponse, 'SETTINGS_UPDATE_ERROR', (error as Error).message)
   }
 }
 

@@ -24,6 +24,9 @@ Magic ARIA is an intelligent browser extension that automatically detects and fi
 
 ### 🎛️ Advanced Features
 - **Domain-Specific Controls**: Enable/disable extension per domain with persistent storage
+- **Automatic Page Scanning**: Automatically scans pages on load for enabled domains
+- **Navigation Detection**: Supports SPA navigation, browser back/forward, and direct URL changes
+- **Configurable Auto-Scan Settings**: Customize scan delay and enable/disable per domain or globally
 - **Visual Heading Detection**: Identifies text styled as headings but using non-semantic HTML elements
 - **Smart Caching System**: Caches AI responses to improve performance and reduce API calls
 - **Intersection Observer Integration**: Prioritizes visible content for optimal user experience
@@ -78,10 +81,12 @@ npm run build
 ```
 
 3. **Usage:**
-- Navigate to any web page
-- The extension automatically scans for accessibility issues
-- AI-powered remediations are applied in real-time
-- Use the extension popup to view scan results and manage settings
+   - Navigate to any web page
+   - **Automatic Scanning**: Pages are automatically scanned on load for enabled domains
+   - **Manual Scanning**: Click "Scan Current Page" in the popup for immediate scanning
+   - AI-powered remediations are applied in real-time
+   - Use the extension popup to view scan results and manage settings
+   - Control auto-scanning behavior per domain or globally
 
 ### Key Capabilities
 
@@ -98,6 +103,9 @@ npm run build
 - **Caching**: Smart caching reduces API calls and improves performance
 
 #### ⚡ Performance Features
+- **Automatic Scanning**: Scans pages on load for enabled domains with smart delay
+- **Navigation Support**: Handles SPA navigation, browser back/forward, and direct URL changes
+- **Duplicate Prevention**: Prevents multiple scans of the same page or rapid navigation
 - **Lazy Loading**: Only processes visible content initially
 - **Rate Limiting**: Prevents overwhelming AI services
 - **Error Recovery**: Graceful fallbacks when AI services are unavailable
@@ -225,6 +233,7 @@ Magic ARIA implements multiple specialized AI agents for different types of acce
 | **Link/Button Generator** | ✅ Complete | 100% | Pattern recognition, href analysis, fallbacks |
 | **Heading Analyzer** | ✅ Complete | 100% | Visual heading detection, hierarchy analysis |
 | **DOM Scanner** | ✅ Complete | 100% | Multi-type scanning, issue classification |
+| **Automatic Scanning** | ✅ Complete | 100% | Auto-scan on page load, navigation support, domain controls |
 | **Background Service** | ✅ Complete | 100% | Message routing, state management |
 | **Caching System** | ✅ Complete | 100% | Multi-level caching, performance optimization |
 | **Error Handling** | ✅ Complete | 100% | Comprehensive error recovery, fallback mechanisms |

@@ -7,7 +7,8 @@ import type {
   ExtensionState,
   GetStateRequest,
   DomainSettings,
-  UpdateDomainStateRequest
+  UpdateDomainStateRequest,
+  UpdateSettingsRequest
 } from './types.js'
 
 // Popup state management
@@ -21,6 +22,7 @@ interface PopupState {
   domainSettings?: DomainSettings
   masterEnabled?: boolean
   domainEnabled?: boolean
+  autoScanEnabled?: boolean
 }
 
 // Initialize popup state
@@ -77,6 +79,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const scanButton = document.getElementById('scanButton') as HTMLButtonElement
   const masterToggle = document.getElementById('masterToggle') as HTMLButtonElement
   const domainToggle = document.getElementById('domainToggle') as HTMLButtonElement
+  const autoScanToggle = document.getElementById('autoScanToggle') as HTMLButtonElement
   const statusDiv = document.getElementById('status') as HTMLDivElement
   const extensionStatus = document.getElementById('extensionStatus') as HTMLSpanElement
   const lastScan = document.getElementById('lastScan') as HTMLSpanElement
@@ -84,6 +87,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const currentDomain = document.getElementById('currentDomain') as HTMLSpanElement
   const masterStatus = document.getElementById('masterStatus') as HTMLSpanElement
   const domainStatus = document.getElementById('domainStatus') as HTMLSpanElement
+  const autoScanStatus = document.getElementById('autoScanStatus') as HTMLSpanElement
 
   // Initialize popup
   initializePopup()
@@ -92,6 +96,7 @@ document.addEventListener('DOMContentLoaded', () => {
   scanButton.addEventListener('click', handleScanPage)
   masterToggle.addEventListener('click', handleMasterToggle)
   domainToggle.addEventListener('click', handleDomainToggle)
+  autoScanToggle.addEventListener('click', handleAutoScanToggle)
 
   async function initializePopup(): Promise<void> {
     try {
@@ -225,6 +230,20 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  async function handleAutoScanToggle(): Promise<void> {
+    try {
+      const newState = !popupState.autoScanEnabled
+      await updateAutoScanSetting(newState)
+
+      // Show success message
+      const status = newState ? 'enabled' : 'disabled'
+      showSuccess(`Auto-scan ${status}`)
+    } catch (error) {
+      console.error('Error toggling auto-scan:', error)
+      showError('Error toggling auto-scan')
+    }
+  }
+
   async function updateDomainState(domain: string, enabled: boolean, type: 'master' | 'domain'): Promise<void> {
     const request: UpdateDomainStateRequest = {
       type: 'UPDATE_DOMAIN_STATE',
@@ -260,6 +279,35 @@ document.addEventListener('DOMContentLoaded', () => {
     })
   }
 
+  async function updateAutoScanSetting(enabled: boolean): Promise<void> {
+    const request: UpdateSettingsRequest = {
+      type: 'UPDATE_SETTINGS',
+      settings: { autoScan: enabled },
+      timestamp: Date.now()
+    }
+
+    chrome.runtime.sendMessage(request, (response) => {
+      if (chrome.runtime.lastError) {
+        console.error('Error updating auto-scan setting:', chrome.runtime.lastError)
+        throw new Error('Failed to update auto-scan setting')
+      }
+
+      if (response.type === 'SUCCESS') {
+        // Update local state
+        popupState.autoScanEnabled = enabled
+
+        // Update UI
+        updateAutoScanToggleUI()
+
+        // Also update overall extension state for compatibility
+        updateExtensionStateForContext()
+      } else if (response.type === 'ERROR') {
+        throw new Error(`Failed to update auto-scan setting: ${response.error}`)
+      } else {
+        throw new Error('Invalid response from background script')
+      }
+    })
+  }
 
   // Handle state response from background script
   function handleStateResponse(response: any): void {
@@ -275,17 +323,23 @@ document.addEventListener('DOMContentLoaded', () => {
 
     popupState.extensionState = response as ExtensionState
 
+    // Update auto-scan setting from extension state
+    if (response.settings) {
+      popupState.autoScanEnabled = response.settings.autoScan || false
+    }
+
     // Get domain settings and update toggle states
     if (popupState.currentDomain) {
       getDomainSettingsFromStorage(popupState.currentDomain)
     }
 
     updateExtensionState(response)
+    updateAutoScanToggleUI()
     popupState.isInitialized = true
   }
 
   function getDomainSettingsFromStorage(domain: string): void {
-    chrome.storage.local.get(['domainSettings'], (result) => {
+    chrome.storage.local.get(['domainSettings', 'settings'], (result) => {
       if (chrome.runtime.lastError) {
         console.error('Error getting domain settings:', chrome.runtime.lastError)
         return
@@ -297,7 +351,12 @@ document.addEventListener('DOMContentLoaded', () => {
       popupState.masterEnabled = domainSetting.enabled
       popupState.domainEnabled = domainSetting.enabled
 
+      // Get auto-scan setting from global settings
+      const globalSettings = result.settings || {}
+      popupState.autoScanEnabled = globalSettings.autoScan || false
+
       updateToggleUI()
+      updateAutoScanToggleUI()
       updateExtensionStateForContext()
     })
   }
@@ -347,6 +406,17 @@ document.addEventListener('DOMContentLoaded', () => {
         domainEnabled ? 'Disable for Domain' : 'Enable for Domain'
       domainStatus.textContent = domainEnabled ? 'ON' : 'OFF'
       domainStatus.className = `status-indicator ${domainEnabled ? 'enabled' : 'disabled'}`
+    }
+  }
+
+  function updateAutoScanToggleUI(): void {
+    if (popupState.autoScanEnabled !== undefined) {
+      const autoScanEnabled = popupState.autoScanEnabled
+      autoScanToggle.className = `button toggle-button ${autoScanEnabled ? 'enabled' : 'disabled'}`
+      autoScanToggle.querySelector('.toggle-text')!.textContent =
+        autoScanEnabled ? 'Disable Auto-Scan' : 'Enable Auto-Scan'
+      autoScanStatus.textContent = autoScanEnabled ? 'ON' : 'OFF'
+      autoScanStatus.className = `status-indicator ${autoScanEnabled ? 'enabled' : 'disabled'}`
     }
   }
 
