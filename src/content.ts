@@ -11,7 +11,6 @@ import type {
           ErrorResponse,
           ContentScriptReady,
           AIRequest,
-          AccessibilityAnalysisRequest,
           AccessibilityIssue,
           FormLabelResult,
           LinkButtonAriaLabelResult
@@ -434,6 +433,10 @@ function extractDomainFromUrl(url: string): string {
 }
 
 // Listen for messages from background script
+//
+// MESSAGE FLOW ARCHITECTURE:
+// Content Script → AI_REQUEST (GENERATE_TEXT) → Background Script → AI Service Processing → Background Script → AI_RESPONSE → Content Script
+// Content Script NEVER receives AI_REQUEST from Background Script - only sends requests and receives responses
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   console.log('Content script received message:', message)
 
@@ -445,10 +448,6 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 
       case 'DOM_ANALYSIS_REQUEST':
         handleDOMAnalysisRequest(message, sendResponse)
-        break
-
-      case 'AI_REQUEST':
-        handleAIRequest(message, sendResponse)
         break
 
       case 'DOMAIN_STATE_UPDATE':
@@ -665,75 +664,6 @@ async function handleDOMAnalysisRequest(
   } catch (error) {
     console.error('Error performing DOM analysis:', error)
     sendErrorResponse(sendResponse, 'DOM_ANALYSIS_ERROR', (error as Error).message)
-  }
-}
-
-// Handle AI requests
-async function handleAIRequest(
-  message: AIRequest,
-  sendResponse: (response: any) => void
-): Promise<void> {
-  try {
-    console.log('Content script handling AI request:', message.action)
-
-    switch (message.action) {
-      case 'ANALYZE_ACCESSIBILITY':
-        const analysisResult = await performAIAccessibilityAnalysis(message as AccessibilityAnalysisRequest)
-        sendResponse({
-          type: 'AI_RESPONSE',
-          requestId: message.id || 'unknown',
-          success: true,
-          data: analysisResult
-        })
-        break
-
-      case 'GENERATE_TEXT':
-        // Forward to background script for AI processing
-        const aiResponse = await chrome.runtime.sendMessage(message)
-        sendResponse(aiResponse)
-        break
-
-      default:
-        sendErrorResponse(sendResponse, 'UNKNOWN_AI_ACTION', `Unknown AI action: ${message.action}`)
-    }
-  } catch (error) {
-    console.error('Error handling AI request:', error)
-    sendErrorResponse(sendResponse, 'AI_REQUEST_ERROR', (error as Error).message)
-  }
-}
-
-// Perform AI-enhanced accessibility analysis
-async function performAIAccessibilityAnalysis(request: AccessibilityAnalysisRequest): Promise<any> {
-  try {
-    console.log('Performing AI accessibility analysis...')
-
-    // Get DOM analysis data
-    const domAnalysis = await performDOMAnalysis({
-      type: 'DOM_ANALYSIS_REQUEST',
-      target: 'page',
-      includeStyles: true,
-      includeAttributes: true
-    })
-
-    // Send request to background script for AI processing
-    const aiRequest: AccessibilityAnalysisRequest = {
-      type: 'AI_REQUEST',
-      action: 'ANALYZE_ACCESSIBILITY',
-      elements: domAnalysis.elements,
-      context: `Web page analysis for ${window.location.href}`,
-      analysisType: request.analysisType || 'remediation'
-    }
-
-    const aiResponse = await chrome.runtime.sendMessage(aiRequest)
-
-    if (aiResponse?.success && aiResponse.data) {
-      return aiResponse.data
-    } else {
-      throw new Error(aiResponse?.error || 'AI analysis failed')
-    }
-  } catch (error) {
-    console.error('AI accessibility analysis failed:', error)
-    throw error
   }
 }
 

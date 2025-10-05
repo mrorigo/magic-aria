@@ -23,7 +23,14 @@ import type {
 
 import { aiService } from './ai-service.js'
 
-console.log('Magic ARIA background script loaded')
+// Background script startup logging
+console.log('🚀 ════════════════════════════════════════════════════════════════')
+console.log('🚀 MAGIC ARIA BACKGROUND SCRIPT LOADING')
+console.log('🚀 ════════════════════════════════════════════════════════════════')
+console.log('🚀 📅 Timestamp:', new Date().toISOString())
+console.log('🚀 🌐 Extension context:', chrome.runtime.getURL(''))
+console.log('🚀 📋 Manifest version:', chrome.runtime.getManifest().version)
+console.log('🚀 ✅ Background script loaded and ready')
 
 // Default extension settings
 const DEFAULT_SETTINGS: ExtensionSettings = {
@@ -77,7 +84,13 @@ chrome.runtime.onInstalled.addListener(async (details) => {
 
 // Handle messages from content scripts and popup
 chrome.runtime.onMessage.addListener((message: ExtensionMessage, sender, sendResponse) => {
-  console.log('Background received message:', message)
+   console.log('🔔 ════════════════════════════════════════════════════════════════')
+   console.log('🔔 🚨 BACKGROUND RECEIVED MESSAGE')
+   console.log('🔔 ════════════════════════════════════════════════════════════════')
+   console.log('🔔 📨 Message type:', message.type)
+   console.log('🔔 👤 Sender ID:', sender.id)
+   console.log('🔔 🏷️ Sender tab ID:', sender.tab?.id)
+   console.log('🔔 📋 Full message:', JSON.stringify(message, null, 2))
 
   try {
     // Route message based on type
@@ -91,6 +104,9 @@ chrome.runtime.onMessage.addListener((message: ExtensionMessage, sender, sendRes
         break
 
       case 'GET_STATE':
+        console.log('🔄 ════════════════════════════════════════════════════════════════')
+        console.log('🔄 PROCESSING GET_STATE REQUEST')
+        console.log('🔄 ════════════════════════════════════════════════════════════════')
         handleGetState(sendResponse)
         break
 
@@ -134,10 +150,15 @@ chrome.runtime.onMessage.addListener((message: ExtensionMessage, sender, sendRes
         handleUnknownMessage(message, sendResponse)
     }
   } catch (error) {
-    console.error('Error handling message:', error)
+    console.error('💥 ════════════════════════════════════════════════════════════════')
+    console.error('💥 BACKGROUND MESSAGE HANDLER ERROR')
+    console.error('💥 ════════════════════════════════════════════════════════════════')
+    console.error('💥 Error details:', error)
+    console.error('💥 Message type was:', message.type)
     sendErrorResponse(sendResponse, 'MESSAGE_HANDLER_ERROR', (error as Error).message)
   }
 
+  console.log('✅ ════════════════════════════════════════════════════════════════')
   return true // Keep the message channel open for async response
 })
 
@@ -209,10 +230,19 @@ async function handleScanResult(
 // Handle get state requests
 async function handleGetState(sendResponse: (response: any) => void): Promise<void> {
   try {
+    console.log('Background: Processing GET_STATE request')
     const state = await getExtensionState()
+    console.log('Background: Retrieved extension state:', {
+      type: state.type,
+      isEnabled: state.isEnabled,
+      hasSettings: !!state.settings,
+      settingsAutoScan: state.settings?.autoScan
+    })
+    // Send state response directly (it already has correct type structure)
     sendResponse(state)
+    console.log('Background: Sent state response to popup')
   } catch (error) {
-    console.error('Error getting extension state:', error)
+    console.error('Background: Error getting extension state:', error)
     sendErrorResponse(sendResponse, 'GET_STATE_ERROR', (error as Error).message)
   }
 }
@@ -530,6 +560,10 @@ function handleUnknownMessage(message: ExtensionMessage, sendResponse: (response
 
 // Helper functions
 async function getExtensionState(domain?: string): Promise<ExtensionState & { settings: ExtensionSettings }> {
+  console.log('🔍 ════════════════════════════════════════════════════════════════')
+  console.log('🔍 GETTING EXTENSION STATE')
+  console.log('🔍 ════════════════════════════════════════════════════════════════')
+  console.log('🔍 📍 Domain requested:', domain || 'global')
   return new Promise((resolve) => {
     chrome.storage.local.get(['isEnabled', 'settings', 'lastScan', 'issuesFound', 'domainSettings'], (result) => {
       const globalEnabled = result.isEnabled ?? true
@@ -544,7 +578,7 @@ async function getExtensionState(domain?: string): Promise<ExtensionState & { se
         }
       }
 
-      resolve({
+      const stateResult: ExtensionState & { settings: ExtensionSettings } = {
         type: 'EXTENSION_STATE',
         isEnabled,
         settings,
@@ -554,7 +588,18 @@ async function getExtensionState(domain?: string): Promise<ExtensionState & { se
           url: '' // Would need to be populated from scan results
         } : undefined,
         timestamp: Date.now()
+      }
+
+      console.log('🔍 📊 State result:', {
+        type: stateResult.type,
+        isEnabled: stateResult.isEnabled,
+        hasSettings: !!stateResult.settings,
+        settingsAutoScan: stateResult.settings?.autoScan,
+        hasLastScan: !!stateResult.lastScan,
+        timestamp: stateResult.timestamp
       })
+
+      resolve(stateResult)
     })
   })
 }

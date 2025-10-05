@@ -123,9 +123,12 @@ document.addEventListener('DOMContentLoaded', () => {
         timestamp: Date.now()
       }
 
+      console.log('Popup: Sending GET_STATE request:', stateRequest)
+
       chrome.runtime.sendMessage(stateRequest, (response) => {
+        console.log('Popup: Received response from background script:', response)
         if (chrome.runtime.lastError) {
-          console.error('Error getting extension state:', chrome.runtime.lastError)
+          console.error('Popup: Error getting extension state:', chrome.runtime.lastError)
           showError('Error getting extension state')
           return
         }
@@ -311,12 +314,22 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Handle state response from background script
   function handleStateResponse(response: any): void {
+    console.log('Popup received state response:', response)
+
     if (response.type === 'ERROR') {
+      console.error('State response error:', response.error)
       showError(`Error getting state: ${response.error}`)
       return
     }
 
+    if (!response || typeof response !== 'object') {
+      console.error('Invalid state response: not an object', response)
+      showError('Invalid state response from background script')
+      return
+    }
+
     if (response.type !== 'EXTENSION_STATE') {
+      console.error('Invalid state response type:', response.type, 'expected EXTENSION_STATE')
       showError('Invalid state response from background script')
       return
     }
@@ -324,8 +337,11 @@ document.addEventListener('DOMContentLoaded', () => {
     popupState.extensionState = response as ExtensionState
 
     // Update auto-scan setting from extension state
-    if (response.settings) {
+    if (response.settings && typeof response.settings === 'object') {
       popupState.autoScanEnabled = response.settings.autoScan || false
+    } else {
+      console.warn('No settings found in extension state response')
+      popupState.autoScanEnabled = false
     }
 
     // Get domain settings and update toggle states
