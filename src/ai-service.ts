@@ -75,7 +75,7 @@ export class AIService implements IAIService {
   private sessions = new Map<string, AISession>();
   private sessionCounter = 0;
   private initializationPromise?: Promise<boolean>;
-  private idleDownloadTimer?: number;
+  private idleDownloadTimer?: NodeJS.Timeout | number;
 
   constructor(options: AIServiceOptions = {}) {
     this.config = { ...DEFAULT_CONFIG, ...options.config };

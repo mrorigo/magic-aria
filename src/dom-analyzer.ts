@@ -27,7 +27,10 @@ export class DOMAnalyzer {
   private skipLinkGenerator?: any
 
   constructor() {
-    this.observer = this.setupIntersectionObserver()
+    // Only setup IntersectionObserver if available (not in test environments)
+    if (typeof IntersectionObserver !== 'undefined') {
+      this.observer = this.setupIntersectionObserver()
+    }
     this.colorContrastAnalyzer = colorContrastAnalyzer
     this.skipLinkGenerator = skipLinkGenerator
   }
@@ -173,7 +176,7 @@ export class DOMAnalyzer {
         const convertedContrastIssues = contrastIssues.map((issue: any) => ({
           type: 'color-contrast',
           severity: issue.contrastRatio < 3 ? 'high' : issue.contrastRatio < 4.5 ? 'medium' : 'low',
-          element: issue.element.tagName.toLowerCase(),
+          element: issue.element?.tagName?.toLowerCase() || 'unknown',
           description: `Contrast ratio ${issue.contrastRatio.toFixed(2)}:1 is below WCAG ${issue.wcagLevel} requirement of ${issue.requiredRatio}:1`,
           suggestion: issue.suggestion,
           location: this.getElementLocation(issue.element),
@@ -465,7 +468,7 @@ export class DOMAnalyzer {
       const accessibilityIssues: AccessibilityIssue[] = contrastIssues.map((issue: any) => ({
         type: 'color-contrast',
         severity: issue.contrastRatio < 3 ? 'high' : issue.contrastRatio < 4.5 ? 'medium' : 'low',
-        element: issue.element.tagName.toLowerCase(),
+        element: issue.element?.tagName?.toLowerCase() || 'unknown',
         description: `Contrast ratio ${issue.contrastRatio.toFixed(2)}:1 is below WCAG ${issue.wcagLevel} requirement of ${issue.requiredRatio}:1`,
         suggestion: issue.suggestion,
         location: this.getElementLocation(issue.element),
@@ -726,7 +729,7 @@ export class DOMAnalyzer {
    * Add element to lazy scanning queue
    */
   public observeElement(element: Element): void {
-    if (this.observer) {
+    if (this.observer && typeof IntersectionObserver !== 'undefined') {
       this.observer.observe(element)
     }
   }
@@ -956,6 +959,10 @@ export class DOMAnalyzer {
    * Get element location for reporting
    */
   private getElementLocation(element: HTMLElement): string {
+    if (!element || !element.tagName) {
+      return 'unknown element'
+    }
+
     const selector = element.id ? `#${element.id}` :
                     element.className ? `.${element.className.split(' ')[0]}` :
                     element.tagName.toLowerCase()
@@ -981,6 +988,10 @@ export class DOMAnalyzer {
    * Get element XPath
    */
   private getElementXPath(element: HTMLElement): string {
+    if (!element || !element.tagName) {
+      return '/html/body'
+    }
+
     if (element.id) {
       return `//*[@id="${element.id}"]`
     }
@@ -1010,6 +1021,10 @@ export class DOMAnalyzer {
    * Get element DOM path
    */
   private getElementDomPath(element: HTMLElement): string {
+    if (!element || !element.tagName) {
+      return 'body'
+    }
+
     const parts: string[] = []
 
     let current: HTMLElement | null = element
@@ -1088,6 +1103,23 @@ async function applySingleHeadingRemediation(remediation: any): Promise<any> {
     // Fallback to direct element reference if XPath fails and element exists
     if (!targetElement && element && document.contains(element)) {
       targetElement = element
+    }
+
+    // If XPath failed, try to find element by more flexible means
+    if (!targetElement && xpath) {
+      try {
+        // Try a broader XPath search
+        const broaderResults = document.evaluate(xpath.replace(/\[\d+\]/, ''), document, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null)
+        for (let i = 0; i < broaderResults.snapshotLength; i++) {
+          const node = broaderResults.snapshotItem(i) as Element
+          if (node && node.tagName) {
+            targetElement = node
+            break
+          }
+        }
+      } catch (xpathError) {
+        console.warn('XPath evaluation failed:', xpathError)
+      }
     }
 
     if (!targetElement) {

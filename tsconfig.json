@@ -4,7 +4,7 @@
     "useDefineForClassFields": true,
     "module": "ESNext",
     "lib": ["ES2020", "DOM", "DOM.Iterable"],
-    "types": ["vite/client", "chrome"],
+    "types": ["vite/client", "chrome", "vitest/globals"],
     "skipLibCheck": true,
 
     /* Bundler mode */
@@ -28,5 +28,6 @@
     "allowSyntheticDefaultImports": true,
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["src", "public"]
+  "include": ["src", "public"],
+  "exclude": ["node_modules", "dist"]
 }

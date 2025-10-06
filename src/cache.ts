@@ -48,16 +48,15 @@ export class Cache<T extends BaseCacheEntry> {
    * Set entry by string key (simple usage - no complexity added)
    */
   set(key: string, entry: Omit<T, keyof BaseCacheEntry>): void {
-    this.ensureMaxSize()
-
     const fullEntry: T = {
       ...entry,
       timestamp: Date.now(),
-      expiresAt: Date.now() + this.options.duration,
+      expiresAt: this.options.duration === 0 ? Date.now() - 1 : Date.now() + this.options.duration,
       domain: window.location.hostname
     } as T
 
     this.cache.set(key, fullEntry)
+    this.ensureMaxSize()
   }
 
   /**
@@ -167,15 +166,16 @@ export class Cache<T extends BaseCacheEntry> {
    * Ensure cache doesn't exceed maximum size
    */
   private ensureMaxSize(): void {
-    if (this.cache.size >= this.options.maxSize) {
-      // Remove oldest 20% of entries
-      const entriesToRemove = Math.floor(this.options.maxSize * 0.2)
+    if (this.cache.size > this.options.maxSize) {
+      // Remove oldest 20% of entries, minimum 1
+      const entriesToRemove = Math.max(Math.floor(this.options.maxSize * 0.2), 1)
       const entries = Array.from(this.cache.entries())
 
       // Sort by timestamp (oldest first)
       entries.sort((a, b) => a[1].timestamp - b[1].timestamp)
 
-      for (let i = 0; i < entriesToRemove; i++) {
+      // Remove the oldest entries
+      for (let i = 0; i < entriesToRemove && i < entries.length; i++) {
         this.cache.delete(entries[i][0])
       }
     }

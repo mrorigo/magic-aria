@@ -234,7 +234,7 @@ async function initializeContentScript(): Promise<void> {
 // Enhanced auto-scan state management
 let isAutoScanInProgress = false
 let lastAutoScanUrl = ''
-let autoScanTimeout: number | null = null
+let autoScanTimeout: NodeJS.Timeout | number | null = null
 
 
 /**

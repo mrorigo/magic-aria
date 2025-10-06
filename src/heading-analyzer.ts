@@ -93,8 +93,13 @@ export class HeadingAnalyzer {
    * Get all semantic heading elements (H1-H6)
    */
   private getSemanticHeadings(): SemanticHeading[] {
-    const headings = document.querySelectorAll('h1, h2, h3, h4, h5, h6')
-    const semanticHeadings: SemanticHeading[] = []
+     const headings = document.querySelectorAll('h1, h2, h3, h4, h5, h6')
+     const semanticHeadings: SemanticHeading[] = []
+
+     if (!headings || headings.length === 0) {
+       console.log('No semantic headings found')
+       return semanticHeadings
+     }
 
     headings.forEach((heading) => {
       const level = parseInt(heading.tagName.charAt(1))
@@ -557,7 +562,18 @@ export class HeadingAnalyzer {
    * Analyze heading hierarchy issues
    */
   private analyzeHierarchyIssues(semanticHeadings: SemanticHeading[], documentOutline: DocumentOutline): HierarchyIssue[] {
-    const issues: HierarchyIssue[] = []
+     const issues: HierarchyIssue[] = []
+
+     // Ensure we have valid inputs
+     if (!semanticHeadings || !Array.isArray(semanticHeadings)) {
+       console.warn('analyzeHierarchyIssues: Invalid semanticHeadings provided')
+       return issues
+     }
+
+     if (!documentOutline) {
+       console.warn('analyzeHierarchyIssues: Invalid documentOutline provided')
+       return issues
+     }
 
     // Check for missing H1
     if (!documentOutline.hasH1) {

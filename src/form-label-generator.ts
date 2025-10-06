@@ -206,7 +206,8 @@ export class FormAnalyzer {
    */
   async analyzeForm(formElement?: HTMLFormElement): Promise<FormAnalysisData> {
     try {
-      if (formElement && !(formElement instanceof HTMLFormElement)) {
+      // JSDOM doesn't properly implement instanceof HTMLFormElement, so we check differently
+      if (formElement && formElement.tagName !== 'FORM') {
         throw new Error('Invalid form element provided')
       }
 

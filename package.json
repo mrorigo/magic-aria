@@ -12,18 +12,33 @@
     "lint": "eslint src",
     "lint:fix": "eslint src --fix",
     "format": "prettier --write src/**/*.{ts,js,css,html}",
-    "format:check": "prettier --check src/**/*.{ts,js,css,html}"
+    "format:check": "prettier --check src/**/*.{ts,js,css,html}",
+    "test": "vitest run",
+    "test:run": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "test:coverage:html": "vitest run --coverage",
+    "test:coverage:check": "vitest run --coverage --reporter=json",
+    "test:ci": "vitest run --coverage --reporter=junit --reporter=json --outputFile.junit=junit.xml --outputFile.json=coverage.json",
+    "test:ui": "vitest --ui",
+    "coverage": "npm run test:coverage",
+    "coverage:report": "open coverage/index.html"
   },
   "devDependencies": {
     "@eslint/js": "^9.37.0",
     "@types/chrome": "^0.1.22",
+    "@types/jsdom": "^27.0.0",
     "@typescript-eslint/eslint-plugin": "^8.45.0",
     "@typescript-eslint/parser": "^8.45.0",
+    "@vitest/coverage-v8": "^3.2.4",
+    "@vitest/ui": "^3.2.4",
     "eslint": "^9.37.0",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-prettier": "^5.5.4",
+    "jsdom": "^27.0.0",
     "prettier": "^3.6.2",
     "typescript": "~5.9.3",
-    "vite": "^7.1.7"
+    "vite": "^7.1.7",
+    "vitest": "^3.2.4"
   }
 }
