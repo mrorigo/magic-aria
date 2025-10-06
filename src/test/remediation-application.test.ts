@@ -427,14 +427,25 @@ describe('Remediation Application Logic Tests', () => {
 
     it('maintains element references and avoids conflicts during concurrent remediation', async () => {
       const input = domFactories.form.createUnlabeledInput({
-        attributes: { type: 'text', name: 'testInput' }
+        attributes: { type: 'text', name: 'testInput', id: 'isolation-test-input' }
       })
       document.body.appendChild(input)
 
-      // Mock AI response for form input
-      mockChromeRuntime.sendMessage.mockResolvedValue({
-        success: true,
-        data: { text: 'Test Input' }
+      // Set up isolated mock for this specific test
+      const originalSendMessage = mockChromeRuntime.sendMessage
+      let callCount = 0
+
+      mockChromeRuntime.sendMessage = vi.fn().mockImplementation((request) => {
+        callCount++
+        // Return specific response for form label generation requests
+        if (request.type === 'AI_REQUEST' && request.action === 'GENERATE_TEXT') {
+          return Promise.resolve({
+            success: true,
+            data: { text: 'Test Input' }
+          })
+        }
+        // For other requests, use original behavior or default response
+        return originalSendMessage.call(mockChromeRuntime, request)
       })
 
       const analysis = await formAnalyzer.analyzeForm()
@@ -449,7 +460,14 @@ describe('Remediation Application Logic Tests', () => {
       expect(hasResults).toBe(true)
 
       // Verify aria-label was applied correctly to the input
-      expect(input.getAttribute('aria-label')).toContain('Test Input')
+      const inputAriaLabel = input.getAttribute('aria-label')
+      expect(inputAriaLabel).toBe('Test Input')
+
+      // Restore original mock
+      mockChromeRuntime.sendMessage = originalSendMessage
+
+      // Additional verification
+      expect(callCount).toBeGreaterThan(0) // Ensure our mock was called
     })
 
   })

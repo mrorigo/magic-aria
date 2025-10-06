@@ -350,7 +350,7 @@ describe('DOM Element Factories', () => {
   
     it('creates accessible skip links', () => {
       const skipLink = domFactories.skipLink.createAccessibleSkipLink({
-        attributes: { href: '#main' }
+        attributes: { href: '#main', class: 'skip-link' }
       })
   
       expect(skipLink.tagName).toBe('A')
