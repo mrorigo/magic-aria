@@ -6,19 +6,7 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest'
-import {
-  domFactories,
-  ImageFactory,
-  FormFactory,
-  LinkButtonFactory,
-  HeadingFactory,
-  TestScenarioGenerator,
-  AccessibilityIssueGenerator,
-  ColorContrastFactory,
-  SkipLinkFactory,
-  FocusManagementFactory
-} from './dom-factories'
-import type { AccessibilityIssueType } from './dom-factories'
+import { domFactories, AccessibilityIssueGenerator } from './dom-factories'
 
 describe('DOM Element Factories', () => {
   beforeEach(() => {
@@ -442,7 +430,7 @@ describe('Integration with Magic ARIA Agents', () => {
   })
 
   it('creates test data for form label agent', () => {
-    const { form, inputs } = domFactories.form.createFormWithUnlabeledInputs()
+    const { form } = domFactories.form.createFormWithUnlabeledInputs()
 
     document.body.appendChild(form)
 

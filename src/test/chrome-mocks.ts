@@ -548,14 +548,13 @@ class MockScripting implements MockChromeScripting {
 class MockLanguageModelSession {
   inputUsage = 0
   inputQuota = 10000
-  private promptListeners = new Set<(chunk: string) => void>()
   private mockData: { responses?: string[], streaming?: boolean }
 
   constructor(mockData: { responses?: string[], streaming?: boolean }) {
     this.mockData = mockData || {}
   }
 
-  prompt = vi.fn().mockImplementation(async (input: string | any[], options?: any) => {
+  prompt = vi.fn().mockImplementation(async (input: string | any[], _options?: any) => {
     // Simulate processing delay
     await new Promise(resolve => setTimeout(resolve, 10))
 
@@ -568,7 +567,7 @@ class MockLanguageModelSession {
     return 'Mock AI response'
   })
 
-  promptStreaming = vi.fn().mockImplementation(async function* (input: string | any[], options?: any) {
+  promptStreaming = vi.fn().mockImplementation(async function* (_input: string | any[], _options?: any) {
     const response = 'Mock streaming AI response'
 
     if (response.length > 0) {
@@ -579,7 +578,7 @@ class MockLanguageModelSession {
     }
   })
 
-  clone = vi.fn().mockImplementation(async (options?: any) => {
+  clone = vi.fn().mockImplementation(async (_options?: any) => {
     return new MockLanguageModelSession(this.mockData)
   })
 
@@ -587,7 +586,7 @@ class MockLanguageModelSession {
     // Mock cleanup
   })
 
-  measureInputUsage = vi.fn().mockImplementation((schema?: any) => {
+  measureInputUsage = vi.fn().mockImplementation((_schema?: any) => {
     return 100
   })
 }
@@ -595,7 +594,6 @@ class MockLanguageModelSession {
 class MockLanguageModel implements MockLanguageModel {
   private sessions = new Map<string, MockLanguageModelSession>()
   private availabilityStatus: 'available' | 'downloadable' | 'downloading' | 'unavailable' = 'available'
-  private downloading = false
   private downloadProgress = 0
 
   availability = vi.fn().mockImplementation(async () => {
@@ -623,7 +621,7 @@ class MockLanguageModel implements MockLanguageModel {
               if (this.downloadProgress >= 100) {
                 clearInterval(progressInterval)
                 this.availabilityStatus = 'available'
-                this.downloading = false
+                // Initialize downloading state
               }
               callback({ loaded: this.downloadProgress / 100 })
             }, 100)
@@ -639,7 +637,7 @@ class MockLanguageModel implements MockLanguageModel {
   // Helper methods for testing
   setAvailability(status: 'available' | 'downloadable' | 'downloading' | 'unavailable') {
     this.availabilityStatus = status
-    this.downloading = status === 'downloading'
+    // Track downloading status
   }
 
   simulateDownloadProgress(progress: number) {
@@ -662,7 +660,7 @@ export interface MockChromeAI {
   setModelDownloading(): void
 }
 
-class MockChromeAI implements MockChromeAI {
+export class MockChromeAI implements MockChromeAI {
   languageModel = new MockLanguageModel()
 
   // Helper methods for testing

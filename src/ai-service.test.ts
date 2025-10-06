@@ -6,7 +6,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { AIService, AccessibilityPrompts } from './ai-service'
 import { setupChromeMocks, resetChromeMocks } from './test/chrome-mocks'
-import type { AIServiceErrorType, ModelAvailability } from './types'
 
 describe('AIService', () => {
   let aiService: AIService
@@ -696,8 +695,8 @@ describe('AIService', () => {
       await service.initialize()
 
       // Create some sessions
-      const session1 = await service.createSession()
-      const session2 = await service.createSession()
+      void (await service.createSession())
+      void (await service.createSession())
 
       expect(service.getStatus().activeSessions).toBe(2)
 

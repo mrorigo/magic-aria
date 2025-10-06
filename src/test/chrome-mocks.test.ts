@@ -627,8 +627,8 @@ describe('Chrome Mocks Utilities', () => {
     })
 
     it('should maintain separate tab state', async () => {
-      const tab1 = await mockChrome.tabs.create({ url: 'https://example1.com' })
-      const tab2 = await mockChrome.tabs.create({ url: 'https://example2.com' })
+      void (await mockChrome.tabs.create({ url: 'https://example1.com' }))
+      void (await mockChrome.tabs.create({ url: 'https://example2.com' }))
 
       const allTabs = await mockChrome.tabs.query({})
       expect(allTabs).toHaveLength(2)

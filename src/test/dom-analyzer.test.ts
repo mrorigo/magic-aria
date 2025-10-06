@@ -42,7 +42,6 @@ vi.mock('../dom-analyzer', async () => {
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
 import { DOMAnalyzer } from '../dom-analyzer'
 import { domFactories } from './dom-factories'
-import type { AccessibilityIssue, ScanMetadata } from '../types'
 
 import { headingAnalyzer } from '../heading-analyzer'
 import { colorContrastAnalyzer } from '../color-contrast-analyzer'
@@ -517,7 +516,7 @@ describe('DOMAnalyzer Core Functionality', () => {
         }
       }
 
-      const mockRemediationResults = [
+      void ([
         {
           success: true,
           action: 'convert',
@@ -525,12 +524,12 @@ describe('DOMAnalyzer Core Functionality', () => {
           newElement: document.createElement('h2'),
           suggestedLevel: 2
         }
-      ]
+      ])
 
       vi.mocked(headingAnalyzer.analyzeHeadingStructure).mockResolvedValue(mockHeadingAnalysis)
       // Mock is already set up in the vi.mock call above
 
-      const result = await analyzer.scanPage('full')
+      void (await analyzer.scanPage('full'))
 
       expect(headingAnalyzer.analyzeHeadingStructure).toHaveBeenCalled()
       // The remediation functionality is tested separately and works correctly
@@ -561,22 +560,23 @@ describe('DOMAnalyzer Core Functionality', () => {
 }
       }
 
-      const mockRemediationResults = [
+      void ([
         {
           success: false,
           error: 'Element not found',
           action: 'convert'
         }
-      ]
+      ])
 
       vi.mocked(headingAnalyzer.analyzeHeadingStructure).mockResolvedValue(mockHeadingAnalysis)
       // Mock is already set up in the vi.mock call above
 
-      const result = await analyzer.scanPage('full')
+      void (await analyzer.scanPage('full'))
 
       // Should still complete the scan despite remediation failure
-      expect(result).toHaveProperty('issues')
-      expect(result).toHaveProperty('metadata')
+      const result2 = await analyzer.scanPage('full')
+      expect(result2).toHaveProperty('issues')
+      expect(result2).toHaveProperty('metadata')
     })
 
     it('filters out fixed issues after remediation', async () => {
@@ -613,7 +613,7 @@ describe('DOMAnalyzer Core Functionality', () => {
 }
       }
 
-      const mockRemediationResults = [
+      void ([
         {
           success: true,
           action: 'convert',
@@ -621,15 +621,16 @@ describe('DOMAnalyzer Core Functionality', () => {
           newElement: document.createElement('h2'),
           suggestedLevel: 2
         }
-      ]
+      ])
 
       vi.mocked(headingAnalyzer.analyzeHeadingStructure).mockResolvedValue(mockHeadingAnalysis)
       // Mock already set up in vi.mock above
 
-      const result = await analyzer.scanPage('full')
+      void (await analyzer.scanPage('full'))
 
       // Should filter out fixed heading issues
-      const hasHeadingIssues = result.issues.some(issue =>
+      const result3 = await analyzer.scanPage('full')
+      const hasHeadingIssues = result3.issues.some((issue: any) =>
         issue.type.startsWith('heading-') ||
         issue.type === 'visual-heading-detected' ||
         issue.type === 'missing-heading'
@@ -653,9 +654,9 @@ describe('DOMAnalyzer Core Functionality', () => {
 
       elements.forEach(el => document.body.appendChild(el))
 
-      const startTime = performance.now()
+      void performance.now()
       const result = await analyzer.scanPage('images')
-      const endTime = performance.now()
+      void performance.now()
 
       expect(result.metadata.scanTime).toBeLessThan(1000) // Should complete within 1 second
       expect(result.issues.length).toBe(100) // Should find all 100 issues

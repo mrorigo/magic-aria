@@ -421,7 +421,7 @@ async function generateLinkRemediations(analysis: any, localAnalyzers: any): Pro
 }
 
 async function applyRemediations(remediations: any): Promise<void> {
-  const { formRemediations, linkRemediations, headingRemediations, imageRemediations } = remediations
+  const { formRemediations, linkRemediations, imageRemediations } = remediations
 
   // Apply form remediations
   formRemediations.forEach((r: any) => {

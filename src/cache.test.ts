@@ -502,7 +502,7 @@ describe('Cache', () => {
       const longKey = 'a'.repeat(10000)
       expect(() => {
         cache.set(longKey, { data: 'long-key-value' })
-        const result = cache.get(longKey)
+        void cache.get(longKey)
         // May be null due to size limits or other constraints
       }).not.toThrow()
     })
@@ -518,7 +518,7 @@ describe('Cache', () => {
       specialKeys.forEach(key => {
         expect(() => {
           cache.set(key, { data: `value for ${key}` })
-          const result = cache.get(key)
+          void cache.get(key)
           // May be null due to constraints but should not throw
         }).not.toThrow()
       })
