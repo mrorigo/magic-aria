@@ -41,8 +41,8 @@ import { pageMetadataAnalyzer } from './page-metadata-analyzer.js'
 // Import DOM analyzer
 import { domAnalyzer } from './dom-analyzer.js'
 
-// Import image alt text generator
-import { imageAltTextGenerator } from './image-alt-text-generator.js'
+// Import image alt text generator (refactored modular structure)
+import { imageAltTextGenerator } from './image-alt-text-generator/index.js'
 
 
 // Performance test function (for development)

@@ -11,7 +11,7 @@ Magic ARIA is a Chrome extension that uses AI to automatically remediate web acc
 - `background.ts`: Extension background script handling messaging and state
 - `content.ts`: Content script for DOM analysis and remediation
 - Specialized agents for different accessibility concerns:
-  - `image-alt-text-generator.ts`
+  - `image-alt-text-generator/` (modular structure)
   - `form-label-generator.ts`
   - `link-button-aria-label-generator.ts`
   - `heading-analyzer.ts`

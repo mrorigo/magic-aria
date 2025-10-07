@@ -16,7 +16,7 @@ import { DOMAnalyzer } from '../../dom-analyzer'
 import { FormAnalyzer } from '../../form-label-generator'
 import { LinkButtonAriaLabelGenerator } from '../../link-button-aria-label-generator'
 import { HeadingAnalyzer } from '../../heading-analyzer'
-import { ImageAltTextGenerator } from '../../image-alt-text-generator'
+import { ImageAltTextGenerator } from '../../image-alt-text-generator/index'
 
 describe('Complete Scanning Workflow Integration Tests', () => {
   let mockChrome: MockChromeAPI
