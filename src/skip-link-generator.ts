@@ -11,10 +11,10 @@ import type {
   SkipLinkProcessingStats
 } from './types.js'
 
-import { Cache } from './cache.js'
+import { PersistentCacheAdapter } from './persistent-cache-adapter.js'
 
-// Use generic cache type alias for backward compatibility
-type SkipLinkCache = Cache<SkipLinkCacheEntry>
+// Use persistent cache adapter type alias for backward compatibility
+type SkipLinkCache = PersistentCacheAdapter<SkipLinkCacheEntry>
 
 // Focus management result interface
 interface FocusManagementResult {
@@ -29,7 +29,10 @@ interface FocusManagementResult {
  * Skip link generator for enhanced keyboard navigation
  */
 export class SkipLinkGenerator {
-  private cache: SkipLinkCache = new Cache<SkipLinkCacheEntry>()
+  private cache: SkipLinkCache = new PersistentCacheAdapter<SkipLinkCacheEntry>(undefined, {
+    url: typeof window !== 'undefined' ? window.location.href : '',
+    analyzerType: 'skip-link-generator'
+  })
   private stats: SkipLinkProcessingStats = {
     totalProcessed: 0,
     cacheHits: 0,
@@ -54,8 +57,8 @@ export class SkipLinkGenerator {
     * Get cache statistics for debugging
     */
    getCacheStats(): { size: number; entries: string[] } {
-     const stats = this.cache.getStats()
-     const keys = this.cache.getKeys()
+     const stats = this.cache.getStatsSync()
+     const keys = this.cache.getKeysSync()
      return {
        size: stats.size,
        entries: keys.slice(0, 10) // First 10 keys
@@ -73,7 +76,7 @@ export class SkipLinkGenerator {
 
       // Generate cache key for page analysis
       const cacheKey = this.generatePageCacheKey()
-      const cached = this.cache.get(cacheKey)
+      const cached = this.cache.getSync(cacheKey)
 
       if (cached && cached.opportunities) {
         console.log('🎯 CACHE HIT! Using cached skip link analysis')
@@ -219,11 +222,11 @@ export class SkipLinkGenerator {
   /**
    * Get element selector
    */
-  private getElementSelector(element: Element): string {
-    if (element.id) return `#${element.id}`
-    if (element.className) return `${element.tagName.toLowerCase()}.${element.className.split(' ')[0]}`
-    return element.tagName.toLowerCase()
-  }
+ private getElementSelector(element: Element): string {
+   if (element.id) return `#${element.id}`
+   if (element.className && typeof element.className === 'string' && element.className.trim()) return `${element.tagName.toLowerCase()}.${element.className.split(' ')[0]}`
+   return element.tagName.toLowerCase()
+ }
 
   /**
    * Get element XPath
@@ -733,7 +736,7 @@ export class SkipLinkGenerator {
    * Clear cache and reset statistics
    */
   clearCache(): void {
-    this.cache.clear()
+    this.cache.clearSync()
     this.stats = {
       totalProcessed: 0,
       cacheHits: 0,

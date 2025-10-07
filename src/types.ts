@@ -629,6 +629,98 @@ export interface ImageProcessingStats {
   averageProcessingTime: number;
 }
 
+// Enhanced multimodal image processing statistics
+export interface MultimodalImageProcessingStats extends ImageProcessingStats {
+  multimodalAttempts: number;
+  multimodalSuccesses: number;
+  textOnlyAttempts: number;
+  textOnlySuccesses: number;
+  imageFetchSuccesses: number;
+  imageFetchFailures: number;
+  averageImageProcessingTime: number;
+  averageTextOnlyProcessingTime: number;
+  cacheHitRate: number;
+  multimodalSuccessRate: number;
+}
+
+// Image-aware cache entry with content hashing
+export interface ImageAwareCacheEntry extends BaseCacheEntry {
+  altText: string;
+  confidence: number;
+  context: string;
+  imageSrc: string;
+  imageHash?: string;
+  contentHash?: string;
+  processingMode: 'multimodal' | 'text-only';
+  imageSize?: number;
+  processingTime: number;
+}
+
+// Error classification for enhanced error handling
+export interface ImageProcessingError {
+  type: 'TEMPORARY' | 'PERMANENT' | 'RECOVERABLE' | 'FATAL';
+  category: 'NETWORK' | 'AI_SERVICE' | 'IMAGE_FETCH' | 'CACHE' | 'VALIDATION' | 'UNKNOWN';
+  code: string;
+  message: string;
+  retryable: boolean;
+  recoveryStrategy?: 'RETRY' | 'FALLBACK' | 'SKIP' | 'DELAY';
+  context?: any;
+}
+
+// Enhanced alt text generation options for multimodal features
+export interface EnhancedAltTextGenerationOptions extends AltTextGenerationOptions {
+  enableImageAwareCaching?: boolean;
+  enableMultimodalMetrics?: boolean;
+  enableEnhancedErrorHandling?: boolean;
+  enableMemoryManagement?: boolean;
+  maxImageSize?: number;
+  imageQuality?: 'low' | 'medium' | 'high';
+  retryStrategies?: RetryStrategy[];
+  memoryCleanupInterval?: number;
+  cachePersistence?: boolean;
+}
+
+// Retry strategy configuration
+export interface RetryStrategy {
+  errorType: string;
+  maxAttempts: number;
+  baseDelay: number;
+  maxDelay: number;
+  backoffMultiplier: number;
+  retryable: boolean;
+}
+
+// Memory management configuration
+export interface MemoryManagementConfig {
+  maxImageBlobs: number;
+  cleanupInterval: number;
+  maxBlobSize: number;
+  enableBlobPooling: boolean;
+  garbageCollectionThreshold: number;
+}
+
+// Image content hashing result
+export interface ImageContentHash {
+  hash: string;
+  algorithm: 'SHA-256' | 'SHA-1' | 'MD5';
+  size: number;
+  contentType: string;
+  quality: 'low' | 'medium' | 'high';
+}
+
+// Processing metrics for individual image
+export interface ImageProcessingMetrics {
+  imageSrc: string;
+  processingMode: 'multimodal' | 'text-only';
+  processingTime: number;
+  cacheUsed: boolean;
+  confidence: number;
+  imageSize?: number;
+  imageHash?: string;
+  error?: ImageProcessingError;
+  timestamp: number;
+}
+
 // ===== FORM LABEL GENERATION TYPES =====
 
 // Form analysis request for label generation
@@ -1247,6 +1339,299 @@ export interface CacheOptions {
  * Key generator function type for complex key generation
  */
 export type KeyGenerator<T = any> = (params: T) => string
+
+// ===== IMAGE FETCHING TYPES =====
+
+/**
+ * Image fetch request from content script to background script
+ */
+export interface FetchImageRequest extends ExtensionMessage {
+  type: 'FETCH_IMAGE';
+  imageUrl: string;
+  requestId?: string;
+  options?: ImageFetchOptions;
+}
+
+/**
+ * Image fetch response from background script
+ */
+export interface FetchImageResponse extends ExtensionMessage {
+  type: 'FETCH_IMAGE_RESPONSE';
+  requestId?: string;
+  success: boolean;
+  blob?: Blob;
+  error?: string;
+  contentType?: string;
+  size?: number;
+}
+
+// ===== IMAGE ALT TEXT GENERATION MESSAGE TYPES =====
+
+/**
+ * Multimodal AI request for alt text generation with image data
+ */
+export interface MultimodalRequest extends ExtensionMessage {
+  type: 'MULTIMODAL_REQUEST';
+  requestId: string;
+  prompt: string;
+  imageBlob: Blob;
+  timestamp: number;
+  metadata?: {
+    imageSrc: string;
+    imageSize: number;
+    imageType: string;
+    context?: string;
+  };
+}
+
+/**
+ * Multimodal AI response with generated alt text
+ */
+export interface MultimodalResponse extends ExtensionMessage {
+  type: 'MULTIMODAL_RESPONSE';
+  requestId: string;
+  success: boolean;
+  text?: string;
+  error?: string;
+  usage?: AIUsage;
+  processingTime?: number;
+  timestamp: number;
+  metadata?: {
+    model?: string;
+    finishReason?: string;
+    confidence?: number;
+  };
+}
+
+/**
+ * Text-only AI request for alt text generation without image data
+ */
+export interface TextOnlyRequest extends ExtensionMessage {
+  type: 'TEXT_ONLY_REQUEST';
+  requestId: string;
+  prompt: string;
+  timestamp: number;
+  metadata?: {
+    imageSrc: string;
+    context?: string;
+    fallbackReason?: string;
+  };
+}
+
+/**
+ * Text-only AI response with generated alt text
+ */
+export interface TextOnlyResponse extends ExtensionMessage {
+  type: 'TEXT_ONLY_RESPONSE';
+  requestId: string;
+  success: boolean;
+  text?: string;
+  error?: string;
+  usage?: AIUsage;
+  processingTime?: number;
+  timestamp: number;
+  metadata?: {
+    model?: string;
+    finishReason?: string;
+    confidence?: number;
+  };
+}
+
+/**
+ * Image processing status update for progress tracking
+ */
+export interface ImageProcessingStatus extends ExtensionMessage {
+  type: 'IMAGE_PROCESSING_STATUS';
+  status: 'started' | 'processing' | 'completed' | 'failed' | 'cancelled';
+  imageSrc?: string;
+  progress?: {
+    current: number;
+    total: number;
+    percentage: number;
+  };
+  currentBatch?: string;
+  timestamp: number;
+}
+
+/**
+ * Image processing error details for debugging
+ */
+export interface ImageProcessingErrorDetails extends ExtensionMessage {
+  type: 'IMAGE_PROCESSING_ERROR';
+  error: ImageProcessingError;
+  imageSrc?: string;
+  requestId?: string;
+  context?: {
+    processingMode: 'multimodal' | 'text-only';
+    stage: 'fetch' | 'ai_request' | 'cache' | 'validation';
+    retryAttempt?: number;
+  };
+  timestamp: number;
+}
+
+/**
+ * Cache operation message for synchronization
+ */
+export interface CacheOperationMessage extends ExtensionMessage {
+  type: 'CACHE_OPERATION';
+  operation: 'get' | 'set' | 'clear' | 'cleanup' | 'sync';
+  key?: string;
+  data?: any;
+  timestamp: number;
+  metadata?: {
+    imageSrc?: string;
+    context?: string;
+    imageHash?: string;
+  };
+}
+
+/**
+ * Message passing utilities for type-safe communication
+ */
+
+/**
+ * Type guard to check if message is a multimodal request
+ */
+export function isMultimodalRequest(message: ExtensionMessage): message is MultimodalRequest {
+  return message.type === 'MULTIMODAL_REQUEST';
+}
+
+/**
+ * Type guard to check if message is a multimodal response
+ */
+export function isMultimodalResponse(message: ExtensionMessage): message is MultimodalResponse {
+  return message.type === 'MULTIMODAL_RESPONSE';
+}
+
+/**
+ * Type guard to check if message is a text-only request
+ */
+export function isTextOnlyRequest(message: ExtensionMessage): message is TextOnlyRequest {
+  return message.type === 'TEXT_ONLY_REQUEST';
+}
+
+/**
+ * Type guard to check if message is a text-only response
+ */
+export function isTextOnlyResponse(message: ExtensionMessage): message is TextOnlyResponse {
+  return message.type === 'TEXT_ONLY_RESPONSE';
+}
+
+/**
+ * Type guard to check if message is an image fetch request
+ */
+export function isFetchImageRequest(message: ExtensionMessage): message is FetchImageRequest {
+  return message.type === 'FETCH_IMAGE';
+}
+
+/**
+ * Type guard to check if message is an image fetch response
+ */
+export function isFetchImageResponse(message: ExtensionMessage): message is FetchImageResponse {
+  return message.type === 'FETCH_IMAGE_RESPONSE';
+}
+
+/**
+ * Type guard to check if message is an image processing status update
+ */
+export function isImageProcessingStatus(message: ExtensionMessage): message is ImageProcessingStatus {
+  return message.type === 'IMAGE_PROCESSING_STATUS';
+}
+
+/**
+ * Type guard to check if message is an image processing error
+ */
+export function isImageProcessingError(message: ExtensionMessage): message is ImageProcessingErrorDetails {
+  return message.type === 'IMAGE_PROCESSING_ERROR';
+}
+
+/**
+ * Type guard to check if message is a cache operation
+ */
+export function isCacheOperation(message: ExtensionMessage): message is CacheOperationMessage {
+  return message.type === 'CACHE_OPERATION';
+}
+
+/**
+ * Strongly typed message handlers for image alt text processing
+ */
+export interface ImageAltTextMessageHandlers {
+  /**
+   * Handle multimodal AI request
+   */
+  onMultimodalRequest?: (request: MultimodalRequest) => Promise<MultimodalResponse>;
+
+  /**
+   * Handle text-only AI request
+   */
+  onTextOnlyRequest?: (request: TextOnlyRequest) => Promise<TextOnlyResponse>;
+
+  /**
+   * Handle image fetch request
+   */
+  onFetchImageRequest?: (request: FetchImageRequest) => Promise<FetchImageResponse>;
+
+  /**
+   * Handle cache operations
+   */
+  onCacheOperation?: (operation: CacheOperationMessage) => Promise<void>;
+
+  /**
+   * Handle processing status updates
+   */
+  onStatusUpdate?: (status: ImageProcessingStatus) => void;
+
+  /**
+   * Handle processing errors
+   */
+  onError?: (error: ImageProcessingErrorDetails) => void;
+}
+
+/**
+ * Image fetch options for controlling fetch behavior
+ */
+export interface ImageFetchOptions {
+  timeout?: number;
+  maxSize?: number;
+  allowedContentTypes?: string[];
+  validateSSL?: boolean;
+  followRedirects?: boolean;
+}
+
+/**
+ * Image validation result
+ */
+export interface ImageValidationResult {
+  isValid: boolean;
+  contentType?: string;
+  size?: number;
+  error?: string;
+  warnings?: string[];
+}
+
+/**
+ * Image fetch error types
+ */
+export type ImageFetchErrorType =
+  | 'INVALID_URL'
+  | 'NETWORK_ERROR'
+  | 'TIMEOUT'
+  | 'SIZE_EXCEEDED'
+  | 'INVALID_CONTENT_TYPE'
+  | 'SSL_ERROR'
+  | 'BLOCKED_REQUEST'
+  | 'UNKNOWN_ERROR';
+
+/**
+ * Image fetch error with enhanced details
+ */
+export interface ImageFetchError extends Error {
+  type: ImageFetchErrorType;
+  statusCode?: number;
+  url?: string;
+  retryable: boolean;
+  details?: any;
+}
 
 // ===== FORM VALIDATION ENHANCEMENT TYPES =====
 

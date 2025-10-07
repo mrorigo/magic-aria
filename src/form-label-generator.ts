@@ -17,16 +17,16 @@ import type {
   FormProcessingStats
 } from './types.js'
 
-import { Cache } from './cache.js'
+import { PersistentCacheAdapter } from './persistent-cache-adapter.js'
 
 /**
- * Adapter to provide FormLabelCache interface using the generic Cache class
+ * Adapter to provide FormLabelCache interface using the PersistentCacheAdapter
  */
 class FormLabelCacheAdapter implements FormLabelCache {
-  private genericCache: Cache<FormLabelCacheEntry>
+  private persistentCache: PersistentCacheAdapter<FormLabelCacheEntry>
 
   constructor() {
-    this.genericCache = new Cache<FormLabelCacheEntry>((inputInfo: UnlabeledInputInfo) => {
+    this.persistentCache = new PersistentCacheAdapter<FormLabelCacheEntry>((inputInfo: UnlabeledInputInfo) => {
       // Preserve existing generateCacheKey logic for complex element-based keys
       const element = inputInfo.element
       const type = inputInfo.inputType || inputInfo.tagName
@@ -50,31 +50,34 @@ class FormLabelCacheAdapter implements FormLabelCache {
       // Method 3: Use xpath-like selector as fallback
       const xpathLike = this.getXPathLikeSelector(element)
       return `${domain}_${type}_${xpathLike}`.substring(0, 150)
+    }, {
+      url: window.location.href,
+      analyzerType: 'form-label-generator'
     })
   }
 
   get(key: string): FormLabelCacheEntry | null {
-    return this.genericCache.get(key)
+    return this.persistentCache.getSync(key)
   }
 
   set(key: string, entry: Omit<FormLabelCacheEntry, 'timestamp' | 'expiresAt'>): void {
-    this.genericCache.set(key, entry)
+    this.persistentCache.setSync(key, entry)
   }
 
   clear(): void {
-    this.genericCache.clear()
+    this.persistentCache.clearSync()
   }
 
   cleanup(): void {
-    this.genericCache.cleanup()
+    this.persistentCache.cleanupSync()
   }
 
   getStats(): { size: number; maxSize: number; domains: string[] } {
-    return this.genericCache.getStats()
+    return this.persistentCache.getStatsSync()
   }
 
   getKeys(): string[] {
-    return this.genericCache.getKeys()
+    return this.persistentCache.getKeysSync()
   }
 
   private getElementPath(element: Element): string | null {
@@ -191,10 +194,10 @@ export class FormAnalyzer {
     * Get cache statistics for debugging
     */
    getCacheStats(): { size: number; entries: string[] } {
-     // Use generic cache directly for statistics
-     const genericCache = (this.cache as any).genericCache as Cache<FormLabelCacheEntry>
-     const stats = genericCache.getStats()
-     const keys = genericCache.getKeys()
+     // Use persistent cache through adapter for statistics
+     const adapter = this.cache as FormLabelCacheAdapter
+     const stats = adapter.getStats()
+     const keys = adapter.getKeys()
      return {
        size: stats.size,
        entries: keys.slice(0, 10) // First 10 keys

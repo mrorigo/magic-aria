@@ -344,6 +344,142 @@ export class AIService implements IAIService {
   }
 
   /**
+    * Generate text using AI with multimodal support (text + images)
+    */
+   async generateTextMultimodal(
+     prompt: string,
+     images?: Blob[],
+     session?: AISession
+   ): Promise<string> {
+     const startTime = performance.now()
+     let activeSession = session
+
+     try {
+       console.log('🖼️ ════════════════════════════════════════════════════════════════')
+       console.log('🖼️ 🚀 AI SERVICE - MULTIMODAL TEXT GENERATION REQUEST')
+       console.log('🖼️ ════════════════════════════════════════════════════════════════')
+       console.log('🖼️ 📝 PROMPT DETAILS:')
+       console.log('🖼️   📏 Length:', prompt.length, 'characters')
+       console.log('🖼️   🎯 Est. tokens:', Math.ceil(prompt.length / 4))
+       console.log('🖼️   👀 Preview:', `"${prompt.substring(0, 80)}${prompt.length > 80 ? '...' : ''}"`)
+       console.log('🖼️ 🖼️  IMAGES:', images?.length || 0, 'images attached')
+
+       if (images && images.length > 0) {
+         images.forEach((blob, index) => {
+           console.log(`🖼️   Image ${index + 1}: ${blob.size} bytes, ${blob.type}`)
+         })
+       }
+
+       console.log('🖼️ 📝 FULL PROMPT CONTENT:')
+       console.log('🖼️ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
+       console.log(prompt)
+       console.log('🖼️ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
+
+       // Create session if none provided
+       if (!activeSession) {
+         console.log('🖼️ 🔧 Creating new AI session for multimodal generation')
+         activeSession = await this.createSession({
+           expectedInputs: images && images.length > 0 ? [{ type: 'image' }] : undefined
+         })
+       }
+
+       // Create multimodal prompt message
+       const promptMessages: PromptMessage[] = [
+         {
+           role: 'user',
+           content: prompt
+         }
+       ]
+
+       // Add images as additional content if provided
+       if (images && images.length > 0) {
+         for (const imageBlob of images) {
+           promptMessages.push({
+             role: 'user',
+             content: [
+               {
+                 type: 'text',
+                 value: prompt
+               },
+               {
+                 type: 'image',
+                 value: imageBlob
+               }
+             ]
+           })
+         }
+       }
+
+       console.log('🖼️ 📤 SENDING MULTIMODAL PROMPT TO LANGUAGE MODEL...')
+       console.log('🖼️   Messages:', promptMessages.length)
+       console.log('🖼️   Text messages:', promptMessages.filter(m => typeof m.content === 'string').length)
+       console.log('🖼️   Image messages:', promptMessages.filter(m => m.content instanceof Blob).length)
+
+       const response = await this.executeWithRetry(() =>
+         activeSession!.prompt(promptMessages)
+       )
+
+       const processingTime = performance.now() - startTime
+       console.log('🖼️ ✅ ════════════════════════════════════════════════════════════════')
+       console.log('🖼️ ✅ AI SERVICE - MULTIMODAL RESPONSE RECEIVED')
+       console.log('🖼️ ✅ ════════════════════════════════════════════════════════════════')
+       console.log('🖼️ 📏 RESPONSE DETAILS:')
+       console.log('🖼️   📏 Length:', response.length, 'characters')
+       console.log('🖼️   🎯 Est. tokens:', Math.ceil(response.length / 4))
+       console.log('🖼️   👀 Preview:', `"${response.substring(0, 80)}${response.length > 80 ? '...' : ''}"`)
+       console.log('🖼️ 📝 FULL RESPONSE CONTENT:')
+       console.log('🖼️ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
+       console.log(response)
+       console.log('🖼️ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
+       console.log('🖼️ ⏱️  PERFORMANCE METRICS:')
+       console.log('🖼️   ⏱️  Total time:', processingTime.toFixed(2), 'ms')
+       console.log('🖼️   📊 Tokens/sec est.:', Math.ceil((prompt.length + response.length) / 4 / (processingTime / 1000)).toFixed(2))
+       console.log('🖼️ 🏁 ════════════════════════════════════════════════════════════════')
+
+       return response
+
+     } catch (error) {
+       const processingTime = performance.now() - startTime
+
+       console.error('🖼️ ❌ ════════════════════════════════════════════════════════════════')
+       console.error('🖼️ ❌ AI SERVICE - MULTIMODAL CRITICAL FAILURE')
+       console.error('🖼️ ❌ ════════════════════════════════════════════════════════════════')
+       console.error('🖼️ 💥 ERROR DETAILS:')
+       console.error('🖼️   ⏱️  Failed after:', processingTime.toFixed(2), 'ms')
+       console.error('🖼️   📝 Prompt length:', prompt.length, 'characters')
+       console.error('🖼️   🖼️  Images count:', images?.length || 0)
+       console.error('🖼️   💥 Full error object:', error)
+       console.error('🖼️ 📝 PROMPT THAT CAUSED FAILURE:')
+       console.error('🖼️ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
+       console.error(prompt)
+       console.error('🖼️ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
+
+       // Enhanced error classification and handling
+       if (error instanceof Error) {
+         if (error.name === 'QuotaExceededError' || error.message.toLowerCase().includes('quota')) {
+           console.error('🖼️ 🚫 QUOTA EXCEEDED: AI service rate limit or usage limit reached')
+           console.error('🖼️ 💡 Suggestions: Wait before retrying, or check if service is overloaded')
+         } else if (error.message.toLowerCase().includes('network') || error.message.toLowerCase().includes('fetch')) {
+           console.error('🖼️ 🌐 NETWORK ERROR: Cannot reach AI service')
+           console.error('🖼️ 💡 Suggestions: Check internet connection and firewall settings')
+         } else if (error.message.toLowerCase().includes('timeout')) {
+           console.error('🖼️ ⏰ TIMEOUT: AI service took too long to respond')
+           console.error('🖼️ 💡 Suggestions: Try again, or check if service is overloaded')
+         } else if (error.message.toLowerCase().includes('model') || error.message.toLowerCase().includes('unavailable')) {
+           console.error('🖼️ 🤖 MODEL UNAVAILABLE: Language model not accessible')
+           console.error('🖼️ 💡 Suggestions: Check if Prompt API is supported in this browser')
+         } else if (error.message.toLowerCase().includes('permission') || error.message.toLowerCase().includes('denied')) {
+           console.error('🖼️ 🔒 PERMISSION ERROR: Access to AI service denied')
+           console.error('🖼️ 💡 Suggestions: Check browser permissions and security settings')
+         }
+       }
+
+       console.error('🖼️ ❌ ════════════════════════════════════════════════════════════════')
+       throw error
+     }
+   }
+
+  /**
     * Generate text using AI with automatic session management
     */
    async generateText(prompt: string, session?: AISession): Promise<string> {

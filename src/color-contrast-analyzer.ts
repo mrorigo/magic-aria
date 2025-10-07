@@ -12,7 +12,7 @@ import type {
   RemediationOption
 } from './types.js'
 
-import { Cache } from './cache.js'
+import { PersistentCacheAdapter } from './persistent-cache-adapter.js'
 
 // RGB color interface for color manipulation
 interface RGBColor {
@@ -21,15 +21,18 @@ interface RGBColor {
   b: number;
 }
 
-// Use generic cache type alias for backward compatibility
-type ContrastCache = Cache<ContrastCacheEntry>
+// Use persistent cache adapter type alias for backward compatibility
+type ContrastCache = PersistentCacheAdapter<ContrastCacheEntry>
 
 
 /**
  * Color contrast analyzer for accessibility compliance
  */
 export class ColorContrastAnalyzer {
-  private cache: ContrastCache = new Cache<ContrastCacheEntry>()
+  private cache: ContrastCache = new PersistentCacheAdapter<ContrastCacheEntry>(undefined, {
+    url: typeof window !== 'undefined' ? window.location.href : '',
+    analyzerType: 'color-contrast-analyzer'
+  })
   private stats: ContrastProcessingStats = {
     totalProcessed: 0,
     cacheHits: 0,
@@ -56,8 +59,8 @@ export class ColorContrastAnalyzer {
     * Get cache statistics for debugging
     */
    getCacheStats(): { size: number; entries: string[] } {
-     const stats = this.cache.getStats()
-     const keys = this.cache.getKeys()
+     const stats = this.cache.getStatsSync()
+     const keys = this.cache.getKeysSync()
      return {
        size: stats.size,
        entries: keys.slice(0, 10) // First 10 keys
@@ -206,25 +209,25 @@ export class ColorContrastAnalyzer {
   /**
    * Get DOM path for element (alternative to XPath)
    */
-  private getElementDomPath(element: HTMLElement): string {
-    const parts: string[] = []
-    let current: HTMLElement | null = element
+ private getElementDomPath(element: HTMLElement): string {
+   const parts: string[] = []
+   let current: HTMLElement | null = element
 
-    while (current && current !== document.body && parts.length < 5) {
-      let selector = current.tagName.toLowerCase()
+   while (current && current !== document.body && parts.length < 5) {
+     let selector = current.tagName.toLowerCase()
 
-      if (current.id) {
-        selector += `#${current.id}`
-      } else if (current.className) {
-        selector += `.${current.className.split(' ')[0]}`
-      }
+     if (current.id) {
+       selector += `#${current.id}`
+     } else if (current.className && typeof current.className === 'string' && current.className.trim()) {
+       selector += `.${current.className.split(' ')[0]}`
+     }
 
-      parts.unshift(selector)
-      current = current.parentElement
-    }
+     parts.unshift(selector)
+     current = current.parentElement
+   }
 
-    return parts.join(' > ')
-  }
+   return parts.join(' > ')
+ }
 
   /**
    * Get required contrast ratio for element and target WCAG level
@@ -474,11 +477,11 @@ export class ColorContrastAnalyzer {
   /**
    * Get CSS selector for element
    */
-  private getElementSelector(element: HTMLElement): string {
-    if (element.id) return `#${element.id}`
-    if (element.className) return `${element.tagName.toLowerCase()}.${element.className.split(' ')[0]}`
-    return element.tagName.toLowerCase()
-  }
+ private getElementSelector(element: HTMLElement): string {
+   if (element.id) return `#${element.id}`
+   if (element.className && typeof element.className === 'string' && element.className.trim()) return `${element.tagName.toLowerCase()}.${element.className.split(' ')[0]}`
+   return element.tagName.toLowerCase()
+ }
 
   /**
    * Get element XPath
@@ -968,7 +971,7 @@ Return only the CSS suggestions, no explanations.`
    * Clear cache and reset statistics
    */
   clearCache(): void {
-    this.cache.clear()
+    this.cache.clearSync()
     this.stats = {
       totalProcessed: 0,
       cacheHits: 0,

@@ -7,10 +7,8 @@ import type {
           AccessibilityScanRequest,
           ScanResult,
           DOMAnalysisRequest,
-          DOMAnalysisResult,
           ErrorResponse,
           ContentScriptReady,
-          AIRequest,
           AccessibilityIssue,
           FormLabelResult,
           LinkButtonAriaLabelResult
@@ -42,6 +40,10 @@ import { pageMetadataAnalyzer } from './page-metadata-analyzer.js'
 
 // Import DOM analyzer
 import { domAnalyzer } from './dom-analyzer.js'
+
+// Import image alt text generator
+import { imageAltTextGenerator } from './image-alt-text-generator.js'
+
 
 // Performance test function (for development)
 if (typeof window !== 'undefined' && window.location.hostname === 'localhost') {
@@ -644,26 +646,21 @@ async function handleScanRequest(
   }
 }
 
-// Handle DOM analysis requests
+// Handle DOM analysis requests - DEPRECATED
+// DOM analysis functionality has been moved to DOMAnalyzer class
+// Use SCAN_REQUEST with scanType 'full' for comprehensive analysis
 async function handleDOMAnalysisRequest(
-  message: DOMAnalysisRequest,
+  _message: DOMAnalysisRequest,
   sendResponse: (response: any) => void
 ): Promise<void> {
   try {
-    console.log('Starting DOM analysis for:', message.target)
+    console.log('DOM_ANALYSIS_REQUEST is deprecated. Use SCAN_REQUEST with scanType "full" instead.')
 
-    const analysisResults = await performDOMAnalysis(message)
-
-    const result: DOMAnalysisResult = {
-      type: 'DOM_ANALYSIS_RESULT',
-      analysis: analysisResults,
-      success: true
-    }
-
-    sendResponse(result)
+    // Return deprecation notice
+    sendErrorResponse(sendResponse, 'DEPRECATED_API', 'DOM_ANALYSIS_REQUEST is deprecated. Use SCAN_REQUEST with scanType "full" for comprehensive DOM analysis.')
   } catch (error) {
-    console.error('Error performing DOM analysis:', error)
-    sendErrorResponse(sendResponse, 'DOM_ANALYSIS_ERROR', (error as Error).message)
+    console.error('Error handling deprecated DOM analysis request:', error)
+    sendErrorResponse(sendResponse, 'DOM_ANALYSIS_ERROR', 'DOM analysis functionality has been moved to DOMAnalyzer class')
   }
 }
 
@@ -786,251 +783,7 @@ function handleUnknownMessage(message: any, sendResponse: (response: any) => voi
 
 // Helper functions moved to DOMAnalyzer class
 
-// Get element XPath
-function getElementXPath(element: HTMLElement): string {
-  if (element.id) {
-    return `//*[@id="${element.id}"]`
-  }
 
-  if (element === document.body) {
-    return '/html/body'
-  }
-
-  let index = 0
-  const siblings = element.parentNode?.children || []
-
-  for (let i = 0; i < siblings.length; i++) {
-    const sibling = siblings[i] as HTMLElement
-    if (sibling === element) {
-      index = i
-      break
-    }
-  }
-
-  const tagName = element.tagName.toLowerCase()
-  const parentXPath = element.parentNode ? getElementXPath(element.parentNode as HTMLElement) : ''
-
-  return `${parentXPath}/${tagName}[${index + 1}]`
-}
-
-// Get element DOM path
-function getElementDomPath(element: HTMLElement): string {
-  const parts: string[] = []
-
-  let current: HTMLElement | null = element
-  while (current && current.nodeType === Node.ELEMENT_NODE) {
-    let selector = current.tagName.toLowerCase()
-
-    if (current.id) {
-      selector += `#${current.id}`
-    } else if (current.className) {
-      selector += `.${current.className.split(' ')[0]}`
-    }
-
-    parts.unshift(selector)
-    current = current.parentElement
-  }
-
-  return parts.join(' > ')
-}
-
-// Perform DOM analysis for specific requests
-async function performDOMAnalysis(request: DOMAnalysisRequest): Promise<any> {
-  const elements: any[] = []
-  const structure: any = {
-    totalElements: 0,
-    maxDepth: 0,
-    headings: [],
-    landmarks: [],
-    forms: []
-  }
-
-  try {
-    switch (request.target) {
-      case 'page':
-        // Analyze entire page
-        const allElements = document.querySelectorAll('*')
-        structure.totalElements = allElements.length
-
-        for (const element of allElements) {
-          const analyzedElement = await analyzeElement(element as HTMLElement, request)
-          elements.push(analyzedElement)
-        }
-        break
-
-      case 'element':
-        // Analyze specific element
-        const targetElement = request.selector
-          ? document.querySelector(request.selector)
-          : request.xpath
-            ? getElementByXPath(request.xpath)
-            : null
-
-        if (targetElement) {
-          const analyzedElement = await analyzeElement(targetElement as HTMLElement, request)
-          elements.push(analyzedElement)
-        }
-        break
-
-      case 'region':
-        // Analyze elements within a region
-        const regionElement = request.selector
-          ? document.querySelector(request.selector)
-          : request.xpath
-            ? getElementByXPath(request.xpath)
-            : document.body
-
-        if (regionElement && regionElement.nodeType === Node.ELEMENT_NODE) {
-          const regionElements = (regionElement as Element).querySelectorAll('*')
-          structure.totalElements = regionElements.length
-
-          for (const element of regionElements) {
-            const analyzedElement = await analyzeElement(element as HTMLElement, request)
-            elements.push(analyzedElement)
-          }
-        }
-        break
-    }
-
-    // Build structure information
-    await buildDOMStructure(structure)
-
-    return {
-      elements,
-      structure,
-      accessibility: {
-        score: calculateAccessibilityScore(elements),
-        issues: elements.filter(el => el.accessibility.issues?.length > 0),
-        passed: elements.filter(el => el.accessibility.passed).length,
-        failed: elements.filter(el => !el.accessibility.passed).length,
-        warnings: elements.filter(el => el.accessibility.warnings?.length > 0).length
-      }
-    }
-  } catch (error) {
-    console.error('Error during DOM analysis:', error)
-    throw error
-  }
-}
-
-// Analyze individual element
-async function analyzeElement(element: HTMLElement, request: DOMAnalysisRequest): Promise<any> {
-  const computedStyles = request.includeStyles ? window.getComputedStyle(element) : {}
-
-  const analyzedElement = {
-    tagName: element.tagName,
-    id: element.id || undefined,
-    classes: Array.from(element.classList),
-    attributes: request.includeAttributes ? getElementAttributes(element) : {},
-    textContent: element.textContent?.trim() || undefined,
-    innerHTML: element.innerHTML || undefined,
-    computedStyles: request.includeStyles ? computedStyles : undefined,
-    position: {
-      x: element.offsetLeft,
-      y: element.offsetTop,
-      width: element.offsetWidth,
-      height: element.offsetHeight,
-      xpath: getElementXPath(element),
-      domPath: getElementDomPath(element)
-    },
-    accessibility: {
-      role: element.getAttribute('role') || undefined,
-      ariaLabel: element.getAttribute('aria-label') || undefined,
-      ariaLabelledBy: element.getAttribute('aria-labelledby') || undefined,
-      altText: element.tagName === 'IMG' ? element.getAttribute('alt') || undefined : undefined,
-      isFocusable: element.matches('input, select, textarea, button, a[href], [tabindex]'),
-      isVisible: element.offsetWidth > 0 && element.offsetHeight > 0,
-      contrastRatio: calculateContrastRatio(element),
-      headingLevel: /^H[1-6]$/.test(element.tagName) ? parseInt(element.tagName.charAt(1)) : undefined,
-      issues: domAnalyzer.analyzeElement(element),
-      passed: true, // Will be updated after issue analysis
-      warnings: []
-    }
-  }
-
-  // Update passed status based on issues
-  analyzedElement.accessibility.passed = analyzedElement.accessibility.issues.length === 0
-
-  return analyzedElement
-}
-
-// Get element attributes
-function getElementAttributes(element: HTMLElement): Record<string, string> {
-  const attributes: Record<string, string> = {}
-
-  for (const attr of element.attributes) {
-    attributes[attr.name] = attr.value
-  }
-
-  return attributes
-}
-
-// Get element by XPath
-function getElementByXPath(xpath: string): Node | null {
-  try {
-    const result = document.evaluate(xpath, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null)
-    return result.singleNodeValue
-  } catch {
-    return null
-  }
-}
-
-// Calculate contrast ratio for element
-function calculateContrastRatio(element: HTMLElement): number | undefined {
-  try {
-    const styles = window.getComputedStyle(element)
-    const color = styles.color
-    const backgroundColor = styles.backgroundColor
-
-    // This is a simplified calculation - in production, use a proper color library
-    // For now, return a placeholder value
-    return color !== backgroundColor ? 4.5 : undefined
-  } catch {
-    return undefined
-  }
-}
-
-// Build DOM structure information
-async function buildDOMStructure(structure: any): Promise<void> {
-  // Count headings
-  const headings = document.querySelectorAll('h1, h2, h3, h4, h5, h6')
-  structure.headings = Array.from(headings).map((heading) => ({
-    level: parseInt(heading.tagName.charAt(1)),
-    text: heading.textContent?.trim() || '',
-    xpath: getElementXPath(heading as HTMLElement)
-  }))
-
-  // Identify landmarks
-  const landmarkRoles = ['banner', 'navigation', 'main', 'complementary', 'contentinfo', 'region']
-  const landmarks = document.querySelectorAll(landmarkRoles.map(role => `[role="${role}"]`).join(', '))
-  structure.landmarks = Array.from(landmarks).map(landmark => ({
-    role: landmark.getAttribute('role') || '',
-    label: landmark.getAttribute('aria-label') || landmark.textContent?.trim() || undefined,
-    xpath: getElementXPath(landmark as HTMLElement)
-  }))
-
-  // Analyze forms
-  const forms = document.querySelectorAll('form')
-  structure.forms = Array.from(forms).map(form => {
-    const inputs = form.querySelectorAll('input, select, textarea')
-    const labels = form.querySelectorAll('label')
-
-    return {
-      elementCount: inputs.length,
-      inputs: inputs.length,
-      labels: labels.length,
-      fieldsets: form.querySelectorAll('fieldset').length,
-      xpath: getElementXPath(form as HTMLElement)
-    }
-  })
-}
-
-// Calculate overall accessibility score
-function calculateAccessibilityScore(elements: any[]): number {
-  if (elements.length === 0) return 100
-
-  const passedElements = elements.filter(el => el.accessibility.passed).length
-  return Math.round((passedElements / elements.length) * 100)
-}
 
 // Get extension state for content script
 async function getExtensionState(): Promise<{ isEnabled: boolean }> {
@@ -1058,8 +811,16 @@ async function handleGenerateAltTextRequest(
       return
     }
 
-    // Process images and generate alt text (simplified version)
-    const results = await generateAltTextForImagesSimplified()
+    // Process images and generate alt text using ImageAltTextGenerator
+    const altTextResults = await imageAltTextGenerator.processPageImages()
+
+    // Map results to the expected format for compatibility
+    const results = altTextResults.map(result => ({
+      element: result.element,
+      generatedAlt: result.generatedAlt,
+      confidence: result.confidence,
+      processingTime: result.processingTime
+    }))
 
     const response = {
       type: 'ALT_TEXT_GENERATION_RESULT',
@@ -1240,216 +1001,51 @@ function handleGetLinkButtonAriaLabelStats(sendResponse: (response: any) => void
   }
 }
 
-// Generate alt text for images with missing alt attributes
+// Generate alt text for images with missing alt attributes using ImageAltTextGenerator
 async function generateAltTextForImages(issues: AccessibilityIssue[]): Promise<any[]> {
-  const results: any[] = []
-  console.log(`🔄 Processing ${issues.length} missing alt text issues...`)
+  console.log(`🔄 Processing ${issues.length} missing alt text issues using ImageAltTextGenerator...`)
 
-  for (let i = 0; i < issues.length; i++) {
-    const issue = issues[i]
-    if (issue.type === 'missing-alt-text') {
-      try {
-        console.log(`🖼️ Processing issue ${i + 1}/${issues.length}:`)
-        console.log(`   📋 Issue details:`, issue)
-
-        // Extract image element from the issue location
-        const img = findImageFromIssue(issue)
-        if (img) {
-          console.log(`   🎯 Found image element: src="${img.src}"`)
-
-          // Generate alt text using AI service through message passing
-          const altText = await generateAltTextForImage(img)
-
-          if (altText) {
-            // Apply alt text to the image
-            img.setAttribute('alt', altText)
-            console.log(`   ✅ Generated alt text for image: "${altText}"`)
-
-            results.push({
-              element: img,
-              generatedAlt: altText,
-              confidence: 0.8, // Placeholder confidence
-              processingTime: 100 // Placeholder processing time
-            })
-          } else {
-            console.log(`   ⚠️ No alt text generated for image: ${img.src}`)
-          }
-        } else {
-          console.log(`   ❌ Could not find image element for issue:`, issue)
-        }
-      } catch (error) {
-        console.error(`   💥 Failed to generate alt text for issue ${i + 1}:`, error)
-      }
-    }
-  }
-
-  console.log(`📊 Alt text generation completed: ${results.length}/${issues.length} successful`)
-  return results
-}
-
-// Simplified alt text generation using AI service through message passing
-async function generateAltTextForImagesSimplified(): Promise<any[]> {
-  console.log('🔄 Starting simplified alt text generation...')
-
-  // Find all images without alt text
-  const images = document.querySelectorAll('img')
-  const imagesWithoutAlt = Array.from(images).filter(img =>
-    !img.hasAttribute('alt') || img.getAttribute('alt') === ''
-  )
-
-  console.log(`📷 Found ${imagesWithoutAlt.length} images needing alt text`)
-
-  const results: any[] = []
-
-  for (let i = 0; i < imagesWithoutAlt.length; i++) {
-    const img = imagesWithoutAlt[i]
-    console.log(`   🖼️ Processing image ${i + 1}/${imagesWithoutAlt.length}: ${img.src}`)
-
-    try {
-      const altText = await generateAltTextForImage(img)
-
-      if (altText) {
-        img.setAttribute('alt', altText)
-        console.log(`   ✅ Generated: "${altText}"`)
-
-        results.push({
-          element: img,
-          generatedAlt: altText,
-          confidence: 0.8,
-          processingTime: 100
-        })
-      }
-    } catch (error) {
-      console.error(`   ❌ Failed to generate alt text:`, error)
-    }
-  }
-
-  console.log(`🎉 Alt text generation completed for ${results.length}/${imagesWithoutAlt.length} images`)
-  return results
-}
-
-// Generate alt text for a single image using AI service
-async function generateAltTextForImage(img: HTMLImageElement): Promise<string | null> {
   try {
-    console.log('🚀 Starting alt text generation for image:', img.src)
+    // Use ImageAltTextGenerator to process all images at once
+    // The generator handles finding images, context extraction, and all error scenarios internally
+    const altTextResults = await imageAltTextGenerator.processPageImages()
 
-    // Create a simple description based on available information
-    const imageDescription = createSimpleImageDescription(img)
-    console.log('📝 Image description:', imageDescription)
+    // Map results back to the original issue format for compatibility
+    const results = altTextResults.map(result => ({
+      element: result.element,
+      generatedAlt: result.generatedAlt,
+      confidence: result.confidence,
+      processingTime: result.processingTime
+    }))
 
-    // Use the existing AI request mechanism through message passing
-    const aiRequest: AIRequest = {
-      type: 'AI_REQUEST',
-      action: 'GENERATE_TEXT',
-      prompt: `You are an expert at writing concise, meaningful alt text for images.
-Describe this image in a way that's helpful for screen reader users.
-Focus on the main subject and any text content.
-Keep descriptions under 125 characters.
-Response should be only the alt text, no quotes or explanations.
+    console.log(`📊 Alt text generation completed: ${results.length}/${issues.length} successful`)
+    return results
 
-Image description: ${imageDescription}
-
-Generate alt text:`,
-      timestamp: Date.now()
-    }
-
-    console.log('📤 Content script sending AI_REQUEST to background script...')
-    console.log('   📋 Request details:', {
-      action: aiRequest.action,
-      promptLength: aiRequest.prompt?.length,
-      timestamp: aiRequest.timestamp
-    })
-
-    // Send to background script for AI processing
-    const response = await chrome.runtime.sendMessage(aiRequest)
-
-    console.log('📥 Content script received response from background script:')
-    console.log('   📋 Response type:', response?.type)
-    console.log('   ✅ Success:', response?.success)
-    console.log('   📝 Response data:', response?.data)
-    console.log('   ❌ Error:', response?.error)
-    console.log('   🔍 Full response object:', response)
-
-    // Check for success response (either response.success = true OR response.type = 'SUCCESS')
-    if ((response?.success === true || response?.type === 'SUCCESS') && response?.data?.text) {
-      const altText = response.data.text.trim().split('\n')[0].substring(0, 125)
-      console.log('🎉 Successfully generated alt text:', altText)
-      return altText
-    }
-
-    // Handle different response formats
-    if (response?.type === 'SUCCESS' && response?.data?.text) {
-      const altText = response.data.text.trim().split('\n')[0].substring(0, 125)
-      console.log('🎉 Successfully generated alt text (alternative format):', altText)
-      return altText
-    }
-
-    console.error('❌ AI request failed - no valid response. Response details:', {
-      hasSuccess: response?.success !== undefined,
-      successValue: response?.success,
-      hasData: response?.data !== undefined,
-      hasText: response?.data?.text !== undefined,
-      textLength: response?.data?.text?.length,
-      fullResponse: response
-    })
-    return null
   } catch (error) {
-    console.error('💥 AI alt text generation failed with exception:', error)
-    return null
+    console.error(`💥 Failed to generate alt text using ImageAltTextGenerator:`, error)
+
+    // ImageAltTextGenerator handles all internal error scenarios and fallback logic
+    // No need for complex fallback chains - the generator's internal error handling is comprehensive
+    console.log('ℹ️ ImageAltTextGenerator internal error handling has processed all available images')
+    return []
   }
 }
+
+
+// Note: generateAltTextForImage function was removed as it's no longer needed
+// ImageAltTextGenerator.processSingleImagePublic() is used directly where needed
+
+
+
+
+
+
+
 
 // Create a simple description for image alt text generation
-function createSimpleImageDescription(img: HTMLImageElement): string {
-  let description = ''
 
-  // Use filename as a hint
-  if (img.src) {
-    const filename = img.src.split('/').pop() || ''
-    const cleanFilename = filename.split('?')[0]
-    if (cleanFilename && cleanFilename.includes('.')) {
-      const nameWithoutExt = cleanFilename.substring(0, cleanFilename.lastIndexOf('.'))
-      description += `Filename: ${nameWithoutExt}. `
-    }
-  }
-
-  // Add title or class information
-  if (img.title) {
-    description += `Title: ${img.title}. `
-  }
-
-  if (img.className) {
-    description += `Classes: ${img.className}.`
-  }
-
-  return description || 'Image with no additional context available'
-}
-
-// Find image element from accessibility issue
-function findImageFromIssue(issue: AccessibilityIssue): HTMLImageElement | null {
-  try {
-    // Try to find by XPath if available
-    if (issue.xpath) {
-      const element = document.evaluate(issue.xpath, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null).singleNodeValue
-      if (element && (element as Element).tagName === 'IMG') {
-        return element as HTMLImageElement
-      }
-    }
-
-    // Fallback: find all images and try to match by src or position
-    const images = document.querySelectorAll('img')
-    for (const img of images) {
-      if ((!img.hasAttribute('alt') || img.getAttribute('alt') === '') && img.src) {
-        return img
-      }
-    }
-
-    return null
-  } catch (error) {
-    console.error('Error finding image from issue:', error)
-    return null
-  }
-}
+// Note: findImageFromIssue function was removed as it's no longer needed
+// ImageAltTextGenerator handles image element finding internally
 
 // Generate form labels for unlabeled form control issues
 async function generateFormLabelsForIssues(issues: AccessibilityIssue[]): Promise<FormLabelResult[]> {

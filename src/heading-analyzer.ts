@@ -18,11 +18,20 @@ import type {
   AIRequest
 } from './types.js'
 
+import { PersistentCacheAdapter } from './persistent-cache-adapter.js'
+
 /**
  * Advanced heading analyzer with AI-powered remediation capabilities
  */
 export class HeadingAnalyzer {
-  private analysisCache = new Map<string, HeadingStructureAnalysis>()
+  private analysisCache: PersistentCacheAdapter<{ analysis: HeadingStructureAnalysis; timestamp: number; expiresAt: number; domain: string }>
+
+  constructor() {
+    this.analysisCache = new PersistentCacheAdapter<{ analysis: HeadingStructureAnalysis; timestamp: number; expiresAt: number; domain: string }>(undefined, {
+      url: typeof window !== 'undefined' ? window.location.href : '',
+      analyzerType: 'heading-analyzer'
+    })
+  }
 
   /**
    * Main analysis method for comprehensive heading structure analysis
@@ -31,8 +40,11 @@ export class HeadingAnalyzer {
     const cacheKey = window.location.href
 
     // Check cache first
-    if (this.analysisCache.has(cacheKey)) {
-      return this.analysisCache.get(cacheKey)!
+    if (this.analysisCache.hasSync(cacheKey)) {
+      const cached = this.analysisCache.getSync(cacheKey)
+      if (cached) {
+        return cached.analysis
+      }
     }
 
     console.log('🔍 Starting comprehensive heading structure analysis...')
@@ -71,7 +83,9 @@ export class HeadingAnalyzer {
       }
 
       // Cache the results
-      this.analysisCache.set(cacheKey, analysis)
+      this.analysisCache.setSync(cacheKey, {
+        analysis
+      })
 
       console.log('✅ Heading structure analysis completed:', {
         semanticHeadings: semanticHeadings.length,
@@ -171,28 +185,28 @@ export class HeadingAnalyzer {
       const styles = window.getComputedStyle(element)
       const visualStyles = this.extractVisualHeadingStyles(styles)
 
-      console.log(`🔍 Checking element:`, {
-        tagName: element.tagName,
-        className: element.className,
-        textContent: element.textContent?.trim(),
-        fontSize: visualStyles.fontSize,
-        fontWeight: visualStyles.fontWeight,
-        textTransform: visualStyles.textTransform
-      })
+      // console.log(`🔍 Checking element:`, {
+      //   tagName: element.tagName,
+      //   className: element.className,
+      //   textContent: element.textContent?.trim(),
+      //   fontSize: visualStyles.fontSize,
+      //   fontWeight: visualStyles.fontWeight,
+      //   textTransform: visualStyles.textTransform
+      // })
 
       // Skip if doesn't look like a heading
       if (!this.looksLikeHeading(visualStyles, element.textContent || '')) {
-        console.log(`   ❌ Doesn't look like heading`)
+        // console.log(`   ❌ Doesn't look like heading`)
         continue
       }
 
-      console.log(`   ✅ Looks like heading!`)
+      // console.log(`   ✅ Looks like heading!`)
 
       // Determine suggested heading level
       const suggestedLevel = this.suggestHeadingLevel(visualStyles, element.textContent || '')
       const confidence = this.calculateConfidence(visualStyles, element.textContent || '')
 
-      console.log(`   📊 Confidence: ${confidence.toFixed(2)}, Suggested Level: H${suggestedLevel}`)
+      // console.log(`   📊 Confidence: ${confidence.toFixed(2)}, Suggested Level: H${suggestedLevel}`)
 
       if (confidence > 0.5) { // Lower threshold for testing
         visualHeadings.push({
@@ -204,9 +218,9 @@ export class HeadingAnalyzer {
           confidence,
           reason: this.generateReason(visualStyles, element.textContent || '')
         })
-        console.log(`   ✅ Added as visual heading!`)
+        // console.log(`   ✅ Added as visual heading!`)
       } else {
-        console.log(`   ❌ Confidence too low: ${confidence.toFixed(2)}`)
+        // console.log(`   ❌ Confidence too low: ${confidence.toFixed(2)}`)
       }
     }
 
@@ -868,7 +882,7 @@ Generate heading:`,
    * Clear analysis cache
    */
   clearCache(): void {
-    this.analysisCache.clear()
+    this.analysisCache.clearSync()
     // Note: WeakMap doesn't have clear() method, it clears automatically when keys are garbage collected
   }
 
@@ -879,9 +893,11 @@ Generate heading:`,
     cacheSize: number;
     lastAnalysis?: string;
   } {
+    const stats = this.analysisCache.getStatsSync()
+    const keys = this.analysisCache.getKeysSync()
     return {
-      cacheSize: this.analysisCache.size,
-      lastAnalysis: this.analysisCache.size > 0 ? Array.from(this.analysisCache.keys())[0] : undefined
+      cacheSize: stats.size,
+      lastAnalysis: stats.size > 0 ? keys[0] : undefined
     }
   }
 }

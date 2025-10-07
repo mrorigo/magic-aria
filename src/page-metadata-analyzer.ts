@@ -11,17 +11,20 @@ import type {
   PageMetadataProcessingStats
 } from './types.js'
 
-import { Cache } from './cache.js'
+import { PersistentCacheAdapter } from './persistent-cache-adapter.js'
 
-// Use generic cache type alias for backward compatibility
-type PageMetadataCache = Cache<PageMetadataCacheEntry>
+// Use persistent cache adapter type alias for backward compatibility
+type PageMetadataCache = PersistentCacheAdapter<PageMetadataCacheEntry>
 
 
 /**
  * Page metadata analyzer for accessibility compliance
  */
 export class PageMetadataAnalyzer {
-  private cache: PageMetadataCache = new Cache<PageMetadataCacheEntry>()
+  private cache: PageMetadataCache = new PersistentCacheAdapter<PageMetadataCacheEntry>(undefined, {
+    url: typeof window !== 'undefined' ? window.location.href : '',
+    analyzerType: 'page-metadata-analyzer'
+  })
   private stats: PageMetadataProcessingStats = {
     totalProcessed: 0,
     cacheHits: 0,
@@ -42,8 +45,8 @@ export class PageMetadataAnalyzer {
     * Get cache statistics for debugging
     */
    getCacheStats(): { size: number; entries: string[] } {
-     const stats = this.cache.getStats()
-     const keys = this.cache.getKeys()
+     const stats = this.cache.getStatsSync()
+     const keys = this.cache.getKeysSync()
      return {
        size: stats.size,
        entries: keys.slice(0, 10) // First 10 keys
@@ -61,7 +64,7 @@ export class PageMetadataAnalyzer {
 
       // Generate cache key for page analysis
       const cacheKey = this.generatePageCacheKey()
-      const cached = this.cache.get(cacheKey)
+      const cached = this.cache.getSync(cacheKey)
 
       if (cached && cached.titleAnalysis) {
         console.log('🎯 CACHE HIT! Using cached title analysis')
@@ -396,7 +399,7 @@ export class PageMetadataAnalyzer {
 
       // Generate cache key for page analysis
       const cacheKey = this.generatePageCacheKey()
-      const cached = this.cache.get(cacheKey)
+      const cached = this.cache.getSync(cacheKey)
 
       if (cached && cached.languageAnalysis) {
         console.log('🎯 CACHE HIT! Using cached language analysis')
@@ -1081,7 +1084,7 @@ Focus on the main topic or purpose. Return only the titles, one per line.`
    * Clear cache and reset statistics
    */
   clearCache(): void {
-    this.cache.clear()
+    this.cache.clearSync()
     this.stats = {
       totalProcessed: 0,
       cacheHits: 0,

@@ -958,16 +958,16 @@ export class DOMAnalyzer {
   /**
    * Get element location for reporting
    */
-  private getElementLocation(element: HTMLElement): string {
-    if (!element || !element.tagName) {
-      return 'unknown element'
-    }
+ private getElementLocation(element: HTMLElement): string {
+   if (!element || !element.tagName) {
+     return 'unknown element'
+   }
 
-    const selector = element.id ? `#${element.id}` :
-                    element.className ? `.${element.className.split(' ')[0]}` :
-                    element.tagName.toLowerCase()
-    return `${selector} (line ${this.getApproximateLineNumber(element)})`
-  }
+   const selector = element.id ? `#${element.id}` :
+                   (element.className && typeof element.className === 'string' && element.className.trim()) ? `.${element.className.split(' ')[0]}` :
+                   element.tagName.toLowerCase()
+   return `${selector} (line ${this.getApproximateLineNumber(element)})`
+ }
 
   /**
    * Get approximate line number in source
@@ -1020,29 +1020,29 @@ export class DOMAnalyzer {
   /**
    * Get element DOM path
    */
-  private getElementDomPath(element: HTMLElement): string {
-    if (!element || !element.tagName) {
-      return 'body'
-    }
+ private getElementDomPath(element: HTMLElement): string {
+   if (!element || !element.tagName) {
+     return 'body'
+   }
 
-    const parts: string[] = []
+   const parts: string[] = []
 
-    let current: HTMLElement | null = element
-    while (current && current.nodeType === Node.ELEMENT_NODE) {
-      let selector = current.tagName.toLowerCase()
+   let current: HTMLElement | null = element
+   while (current && current.nodeType === Node.ELEMENT_NODE) {
+     let selector = current.tagName.toLowerCase()
 
-      if (current.id) {
-        selector += `#${current.id}`
-      } else if (current.className) {
-        selector += `.${current.className.split(' ')[0]}`
-      }
+     if (current.id) {
+       selector += `#${current.id}`
+     } else if (current.className && typeof current.className === 'string' && current.className.trim()) {
+       selector += `.${current.className.split(' ')[0]}`
+     }
 
-      parts.unshift(selector)
-      current = current.parentElement
-    }
+     parts.unshift(selector)
+     current = current.parentElement
+   }
 
-    return parts.join(' > ')
-  }
+   return parts.join(' > ')
+ }
 }
 
 // Global instance

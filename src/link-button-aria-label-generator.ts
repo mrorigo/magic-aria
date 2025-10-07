@@ -14,16 +14,19 @@ import type {
   AriaLabelGenerationOptions
 } from './types.js'
 
-import { Cache } from './cache.js'
+import { PersistentCacheAdapter } from './persistent-cache-adapter.js'
 
-// Use generic cache type alias for backward compatibility
-type LinkButtonCache = Cache<LinkButtonCacheEntry>
+// Use persistent cache adapter type alias for backward compatibility
+type LinkButtonCache = PersistentCacheAdapter<LinkButtonCacheEntry>
 
 /**
  * Link/Button Aria Label Generator for context analysis and AI-powered label generation
  */
 export class LinkButtonAriaLabelGenerator {
-  private cache: LinkButtonCache = new Cache<LinkButtonCacheEntry>()
+  private cache: LinkButtonCache = new PersistentCacheAdapter<LinkButtonCacheEntry>(undefined, {
+    url: window.location.href,
+    analyzerType: 'link-button-aria-label-generator'
+  })
   private stats: LinkButtonProcessingStats = {
     totalProcessed: 0,
     cacheHits: 0,
@@ -352,28 +355,28 @@ export class LinkButtonAriaLabelGenerator {
     return remaining1 + remaining2
   }
 
-  /**
+ /**
    * Get DOM path for an element
    */
-  private getElementPath(element: Element): string[] {
-    const path: string[] = []
-    let current: Element | null = element
+ private getElementPath(element: Element): string[] {
+   const path: string[] = []
+   let current: Element | null = element
 
-    while (current && current !== document.body) {
-      let selector = current.tagName.toLowerCase()
+   while (current && current !== document.body) {
+     let selector = current.tagName.toLowerCase()
 
-      if (current.id) {
-        selector += `#${current.id}`
-      } else if (current.className) {
-        selector += `.${current.className.split(' ')[0]}`
-      }
+     if (current.id) {
+       selector += `#${current.id}`
+     } else if (current.className && typeof current.className === 'string' && current.className.trim()) {
+       selector += `.${current.className.split(' ')[0]}`
+     }
 
-      path.unshift(selector)
-      current = current.parentElement
-    }
+     path.unshift(selector)
+     current = current.parentElement
+   }
 
-    return path
-  }
+   return path
+ }
 
   /**
    * Get page context information
@@ -470,7 +473,7 @@ export class LinkButtonAriaLabelGenerator {
     try {
       // Check cache first
       const cacheKey = this.generateCacheKey(request)
-      const cached = this.cache.get(cacheKey)
+      const cached = this.cache.getSync(cacheKey)
 
       if (cached) {
         console.log('🎯 LINK/BUTTON CACHE HIT for element:', {
@@ -494,7 +497,7 @@ export class LinkButtonAriaLabelGenerator {
 
       if (generationResult) {
         // Cache the result
-        this.cache.set(cacheKey, {
+        this.cache.setSync(cacheKey, {
           ariaLabel: generationResult.ariaLabel,
           confidence: generationResult.confidence,
           analysisMethod: generationResult.analysisMethod,
@@ -531,8 +534,8 @@ export class LinkButtonAriaLabelGenerator {
   }
 
   /**
-   * Generate cache key for element (deterministic and unique)
-   */
+    * Generate cache key for element (deterministic and unique)
+    */
   private generateCacheKey(request: LinkButtonAnalysisRequest): string {
     const element = request.element
     const type = request.elementType
@@ -540,7 +543,9 @@ export class LinkButtonAriaLabelGenerator {
 
     // Create deterministic key based on element's unique attributes
     const elementId = element.id || 'no-id'
-    const elementClass = element.className ? element.className.split(' ')[0] : 'no-class'
+    const elementClass = (element.className && typeof element.className === 'string')
+      ? element.className.split(' ')[0]
+      : 'no-class'
     const elementText = request.currentText || 'no-text'
 
     // Use combination of attributes for uniqueness
@@ -1177,7 +1182,7 @@ Generate aria-label:`
    * Clear cache and reset statistics
    */
   clearCache(): void {
-    this.cache.clear()
+    this.cache.clearSync()
     this.stats = {
       totalProcessed: 0,
       cacheHits: 0,

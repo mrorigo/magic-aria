@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Multimodal Alt Text Generation Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            line-height: 1.6;
+        }
+        .test-section {
+            border: 2px solid #333;
+            margin: 20px 0;
+            padding: 20px;
+            border-radius: 8px;
+        }
+        .test-image {
+            max-width: 300px;
+            height: auto;
+            margin: 10px 0;
+            border: 1px solid #ccc;
+        }
+        .test-button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        .test-button:hover {
+            background: #0056b3;
+        }
+        .test-button:disabled {
+            background: #6c757d;
+            cursor: not-allowed;
+        }
+        .results {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            padding: 15px;
+            margin-top: 10px;
+            white-space: pre-wrap;
+            font-family: monospace;
+        }
+        .success { border-color: #28a745; background: #d4edda; }
+        .error { border-color: #dc3545; background: #f8d7da; }
+        .info { border-color: #17a2b8; background: #d1ecf1; }
+    </style>
+</head>
+<body>
+    <h1>🖼️ Multimodal Alt Text Generation Test</h1>
+    <p>This page tests the enhanced ImageAltTextGenerator with multimodal support and fallback behavior.</p>
+
+    <div class="test-section">
+        <h2>Test 1: Image with Available Source</h2>
+        <img src="https://via.placeholder.com/300x200/007bff/ffffff?text=Test+Image" alt="" class="test-image">
+        <p>Image source: <code>https://via.placeholder.com/300x200/007bff/ffffff?text=Test+Image</code></p>
+        <button class="test-button" onclick="testImageGeneration('https://via.placeholder.com/300x200/007bff/ffffff?text=Test+Image')">
+            Test Multimodal Generation
+        </button>
+        <div id="test1-results" class="results" style="display: none;"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>Test 2: Image with Unavailable Source (should fallback to text-only)</h2>
+        <img src="https://httpstat.us/404" alt="" class="test-image" onload="this.style.display='none'" onerror="this.alt='[Image failed to load]'">
+        <p>Image source: <code>https://httpstat.us/404</code> (will return 404)</p>
+        <button class="test-button" onclick="testImageGeneration('https://httpstat.us/404')">
+            Test Fallback to Text-Only
+        </button>
+        <div id="test2-results" class="results" style="display: none;"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>Test 3: Local Image Context Test</h2>
+        <img src="icon-128.png" alt="" class="test-image">
+        <p>Image source: <code>icon-128.png</code></p>
+        <button class="test-button" onclick="testImageGeneration('icon-128.png')">
+            Test Local Image Processing
+        </button>
+        <div id="test3-results" class="results" style="display: none;"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>Cache and Performance Tests</h2>
+        <button class="test-button" onclick="clearCache()">Clear Cache</button>
+        <button class="test-button" onclick="showStats()">Show Statistics</button>
+        <button class="test-button" onclick="runPerformanceTest()">Run Performance Test</button>
+        <div id="cache-results" class="results" style="display: none;"></div>
+    </div>
+
+    <script>
+        // Wait for content script to load
+        let testFunctions = null;
+
+        // Poll for test functions availability
+        function waitForTestFunctions(callback) {
+            if (window.testMultimodalAltTextGenerator) {
+                testFunctions = window.testMultimodalAltTextGenerator;
+                callback();
+            } else {
+                setTimeout(() => waitForTestFunctions(callback), 100);
+            }
+        }
+
+        async function testImageGeneration(imageSrc) {
+            const resultsDiv = event.target.nextElementSibling;
+
+            if (!testFunctions) {
+                resultsDiv.textContent = 'Error: Test functions not available. Make sure the content script is loaded.';
+                resultsDiv.className = 'results error';
+                resultsDiv.style.display = 'block';
+                return;
+            }
+
+            const startTime = performance.now();
+
+            try {
+                resultsDiv.textContent = '🔄 Processing image...\n';
+                resultsDiv.className = 'results info';
+                resultsDiv.style.display = 'block';
+
+                const result = await testFunctions.processImage(imageSrc);
+
+                const processingTime = performance.now() - startTime;
+
+                if (result) {
+                    resultsDiv.textContent = `✅ Success!\n` +
+                        `📝 Alt text: "${result.generatedAlt}"\n` +
+                        `🎯 Confidence: ${result.confidence.toFixed(2)}\n` +
+                        `⏱️  Processing time: ${result.processingTime.toFixed(2)}ms\n` +
+                        `🖼️  Image availability: ${result.confidence > 0.7 ? 'Yes' : 'No (fallback)'}\n` +
+                        `📊 Total time: ${processingTime.toFixed(2)}ms`;
+                    resultsDiv.className = 'results success';
+                } else {
+                    resultsDiv.textContent = `⚠️  No result generated\n⏱️  Total time: ${processingTime.toFixed(2)}ms`;
+                    resultsDiv.className = 'results error';
+                }
+
+            } catch (error) {
+                const processingTime = performance.now() - startTime;
+                resultsDiv.textContent = `❌ Error: ${error.message}\n⏱️  Total time: ${processingTime.toFixed(2)}ms`;
+                resultsDiv.className = 'results error';
+                resultsDiv.style.display = 'block';
+            }
+        }
+
+        function clearCache() {
+            if (testFunctions) {
+                testFunctions.clearCache();
+                document.getElementById('cache-results').textContent = '🗑️  Cache cleared';
+                document.getElementById('cache-results').className = 'results info';
+                document.getElementById('cache-results').style.display = 'block';
+            }
+        }
+
+        function showStats() {
+            if (testFunctions) {
+                const stats = testFunctions.getStats();
+                document.getElementById('cache-results').textContent =
+                    `📊 Statistics:\n` +
+                    `🔢 Total processed: ${stats.totalProcessed}\n` +
+                    `🎯 Cache hits: ${stats.cacheHits}\n` +
+                    `🤖 API calls: ${stats.apiCalls}\n` +
+                    `❌ Errors: ${stats.errors}\n` +
+                    `⏱️  Average time: ${stats.averageProcessingTime.toFixed(2)}ms`;
+                document.getElementById('cache-results').className = 'results info';
+                document.getElementById('cache-results').style.display = 'block';
+            }
+        }
+
+        async function runPerformanceTest() {
+            if (!testFunctions) {
+                alert('Test functions not available');
+                return;
+            }
+
+            const resultsDiv = document.getElementById('cache-results');
+            resultsDiv.textContent = '🏃 Running performance test...\n';
+            resultsDiv.className = 'results info';
+            resultsDiv.style.display = 'block';
+
+            const testUrls = [
+                'https://via.placeholder.com/300x200/007bff/ffffff?text=Test+Image+1',
+                'https://via.placeholder.com/300x200/28a745/ffffff?text=Test+Image+2',
+                'https://via.placeholder.com/300x200/dc3545/ffffff?text=Test+Image+3'
+            ];
+
+            const times = [];
+            const startTime = performance.now();
+
+            for (let i = 0; i < testUrls.length; i++) {
+                const imageStartTime = performance.now();
+                try {
+                    await testFunctions.processImage(testUrls[i]);
+                    times.push(performance.now() - imageStartTime);
+                } catch (error) {
+                    console.error(`Performance test error for image ${i + 1}:`, error);
+                    times.push(performance.now() - imageStartTime);
+                }
+            }
+
+            const totalTime = performance.now() - startTime;
+            const avgTime = times.reduce((a, b) => a + b, 0) / times.length;
+
+            resultsDiv.textContent =
+                `🏃 Performance Test Results:\n` +
+                `⏱️  Total time: ${totalTime.toFixed(2)}ms\n` +
+                `📊 Average per image: ${avgTime.toFixed(2)}ms\n` +
+                `🔢 Images processed: ${testUrls.length}\n` +
+                `📈 Performance: ${totalTime < 5000 ? '✅ Good' : totalTime < 10000 ? '⚠️  Acceptable' : '❌ Slow'}`;
+        }
+
+        // Initialize when page loads
+        document.addEventListener('DOMContentLoaded', () => {
+            waitForTestFunctions(() => {
+                console.log('🧪 Multimodal alt text test functions loaded');
+                document.querySelectorAll('.test-button').forEach(btn => {
+                    btn.disabled = false;
+                });
+            });
+        });
+    </script>
+</body>
+</html>

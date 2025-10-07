@@ -309,6 +309,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 - **Web Accessibility Community**: For guidance on best practices
 - **Open Source Contributors**: For testing, feedback, and improvements
 - **WCAG Guidelines**: For comprehensive accessibility standards
+- **Attribution**: Most code written by Code Supernova using the RooCode agent
 
 ---
 

@@ -13,17 +13,20 @@ import type {
   FormValidationProcessingStats
 } from './types.js'
 
-import { Cache } from './cache.js'
+import { PersistentCacheAdapter } from './persistent-cache-adapter.js'
 
-// Use generic cache type alias for backward compatibility
-type FormValidationCache = Cache<FormValidationCacheEntry>
+// Use persistent cache adapter type alias for backward compatibility
+type FormValidationCache = PersistentCacheAdapter<FormValidationCacheEntry>
 
 
 /**
  * Form validation analyzer for accessibility compliance
  */
 export class FormValidationAnalyzer {
-  private cache: FormValidationCache = new Cache<FormValidationCacheEntry>()
+  private cache: FormValidationCache = new PersistentCacheAdapter<FormValidationCacheEntry>(undefined, {
+    url: typeof window !== 'undefined' ? window.location.href : '',
+    analyzerType: 'form-validation-analyzer'
+  })
   private stats: FormValidationProcessingStats = {
     totalProcessed: 0,
     cacheHits: 0,
@@ -45,8 +48,8 @@ export class FormValidationAnalyzer {
     * Get cache statistics for debugging
     */
    getCacheStats(): { size: number; entries: string[] } {
-     const stats = this.cache.getStats()
-     const keys = this.cache.getKeys()
+     const stats = this.cache.getStatsSync()
+     const keys = this.cache.getKeysSync()
      return {
        size: stats.size,
        entries: keys.slice(0, 10) // First 10 keys
@@ -64,7 +67,7 @@ export class FormValidationAnalyzer {
 
       // Generate cache key for page analysis
       const cacheKey = this.generatePageCacheKey()
-      const cached = this.cache.get(cacheKey)
+      const cached = this.cache.getSync(cacheKey)
 
       if (cached && cached.validationIssues) {
         console.log('🎯 CACHE HIT! Using cached validation analysis')
@@ -578,11 +581,11 @@ export class FormValidationAnalyzer {
   /**
    * Get element selector for an element
    */
-  private getElementSelector(element: Element): string {
-    if (element.id) return `#${element.id}`
-    if (element.className) return `${element.tagName.toLowerCase()}.${element.className.split(' ')[0]}`
-    return element.tagName.toLowerCase()
-  }
+ private getElementSelector(element: Element): string {
+   if (element.id) return `#${element.id}`
+   if (element.className && typeof element.className === 'string' && element.className.trim()) return `${element.tagName.toLowerCase()}.${element.className.split(' ')[0]}`
+   return element.tagName.toLowerCase()
+ }
 
   /**
    * Get element XPath
@@ -622,7 +625,7 @@ export class FormValidationAnalyzer {
    * Clear cache and reset statistics
    */
   clearCache(): void {
-    this.cache.clear()
+    this.cache.clearSync()
     this.stats = {
       totalProcessed: 0,
       cacheHits: 0,
@@ -646,7 +649,7 @@ export class FormValidationAnalyzer {
 
       // Generate cache key for page analysis
       const cacheKey = this.generatePageCacheKey()
-      const cached = this.cache.get(cacheKey)
+      const cached = this.cache.getSync(cacheKey)
 
       if (cached && cached.timingIssues) {
         console.log('🎯 CACHE HIT! Using cached timing analysis')

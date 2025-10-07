@@ -14,17 +14,20 @@ import type {
   FocusRemediation
 } from './types.js'
 
-import { Cache } from './cache.js'
+import { PersistentCacheAdapter } from './persistent-cache-adapter.js'
 
-// Use generic cache type alias for backward compatibility
-type FocusManagementCache = Cache<FocusManagementCacheEntry>
+// Use persistent cache adapter type alias for backward compatibility
+type FocusManagementCache = PersistentCacheAdapter<FocusManagementCacheEntry>
 
 
 /**
  * Focus management analyzer for accessibility compliance
  */
 export class FocusManagementAnalyzer {
-  private cache: FocusManagementCache = new Cache<FocusManagementCacheEntry>()
+  private cache: FocusManagementCache = new PersistentCacheAdapter<FocusManagementCacheEntry>(undefined, {
+    url: typeof window !== 'undefined' ? window.location.href : '',
+    analyzerType: 'focus-management-analyzer'
+  })
   private stats: FocusManagementProcessingStats = {
     totalProcessed: 0,
     cacheHits: 0,
@@ -45,8 +48,8 @@ export class FocusManagementAnalyzer {
     * Get cache statistics for debugging
     */
    getCacheStats(): { size: number; entries: string[] } {
-     const stats = this.cache.getStats()
-     const keys = this.cache.getKeys()
+     const stats = this.cache.getStatsSync()
+     const keys = this.cache.getKeysSync()
      return {
        size: stats.size,
        entries: keys.slice(0, 10) // First 10 keys
@@ -935,11 +938,11 @@ document.addEventListener('keydown', function(e) {
   /**
    * Get element selector
    */
-  private getElementSelector(element: Element): string {
-    if (element.id) return `#${element.id}`
-    if (element.className) return `${element.tagName.toLowerCase()}.${element.className.split(' ')[0]}`
-    return element.tagName.toLowerCase()
-  }
+ private getElementSelector(element: Element): string {
+   if (element.id) return `#${element.id}`
+   if (element.className && typeof element.className === 'string' && element.className.trim()) return `${element.tagName.toLowerCase()}.${element.className.split(' ')[0]}`
+   return element.tagName.toLowerCase()
+ }
 
   /**
    * Get element XPath
@@ -1004,7 +1007,7 @@ document.addEventListener('keydown', function(e) {
    * Clear cache and reset statistics
    */
   clearCache(): void {
-    this.cache.clear()
+    this.cache.clearSync()
     this.stats = {
       totalProcessed: 0,
       cacheHits: 0,
