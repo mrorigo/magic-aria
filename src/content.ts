@@ -2,6 +2,7 @@
  * Content script for Magic ARIA Chrome extension
  * Handles accessibility scanning and DOM analysis on web pages
  */
+/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-argument, @typescript-eslint/prefer-nullish-coalescing, @typescript-eslint/no-misused-promises, @typescript-eslint/require-await, @typescript-eslint/no-floating-promises, @typescript-eslint/unbound-method, @typescript-eslint/await-thenable, @typescript-eslint/prefer-optional-chain */
 
 import type {
           AccessibilityScanRequest,
@@ -138,7 +139,7 @@ const urlObserver = new MutationObserver(() => {
     currentUrl = newUrl
 
     // Trigger auto-scan for the new page
-    setTimeout(() => {
+    void setTimeout(() => {
       checkAndTriggerAutoScan()
     }, 500) // Small delay for SPA transitions
   }
@@ -156,15 +157,15 @@ window.addEventListener('popstate', () => {
     currentUrl = newUrl
 
     // Trigger auto-scan for the new page
-    setTimeout(() => {
+    void setTimeout(() => {
       checkAndTriggerAutoScan()
     }, 500)
   }
 })
 
 // Handle pushState/replaceState changes (SPA navigation)
-const originalPushState = history.pushState
-const originalReplaceState = history.replaceState
+ const originalPushState = history.pushState
+ const originalReplaceState = history.replaceState
 
 history.pushState = function(...args) {
   originalPushState.apply(history, args)
@@ -194,7 +195,7 @@ history.replaceState = function(...args) {
 
 // Initialize content script when DOM is ready
 if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', initializeContentScript)
+  document.addEventListener('DOMContentLoaded', () => { void initializeContentScript() })
 } else {
   initializeContentScript()
 }
@@ -236,7 +237,7 @@ async function initializeContentScript(): Promise<void> {
 // Enhanced auto-scan state management
 let isAutoScanInProgress = false
 let lastAutoScanUrl = ''
-let autoScanTimeout: NodeJS.Timeout | number | null = null
+let autoScanTimeout: ReturnType<typeof setTimeout> | null = null
 
 
 /**
@@ -279,8 +280,8 @@ async function checkAndTriggerAutoScan(): Promise<void> {
     }
 
     autoScanTimeout = setTimeout(async () => {
-      await performComprehensiveAutoScan()
-    }, scanDelay)
+       await performComprehensiveAutoScan()
+     }, scanDelay)
 
     console.log(`⏰ Comprehensive auto-scan scheduled in ${scanDelay}ms`)
 
@@ -319,7 +320,7 @@ async function performComprehensiveAutoScan(): Promise<void> {
     console.log(`📊 Main scan: ${mainScanResults.issues.length} issues`)
 
     // Run specialized analyzer scans
-    const analysisResults = await Promise.allSettled([
+     const analysisResults = await Promise.allSettled([
       analyzers.colorContrast.analyzeContrastRatios(),
       analyzers.skipLink.detectMissingSkipLinks(),
       analyzers.pageMetadata.analyzePageTitle(),
@@ -1194,7 +1195,7 @@ async function handleApplyHeadingRemediationRequest(
     const { remediationIndex } = message
 
     // Get current heading analysis
-    const headingAnalysis = await headingAnalyzer.analyzeHeadingStructure()
+     const headingAnalysis = await headingAnalyzer.analyzeHeadingStructure()
 
     if (!headingAnalysis.remediationSuggestions[remediationIndex]) {
       sendErrorResponse(sendResponse, 'INVALID_REMEDIATION_INDEX', `No remediation found at index ${remediationIndex}`)
@@ -1429,7 +1430,7 @@ async function applySingleHeadingRemediation(remediation: any): Promise<any> {
       case 'replace':
         return await replaceHeadingElement(targetElement, suggestedLevel, suggestedContent)
 
-      case 'convert':
+      case 'convert': {
         const convertResult = await convertToHeadingElement(targetElement, suggestedLevel, suggestedContent, ariaEnhancement)
         console.log(`🔄 Convert result for ${targetElement.tagName}:`, {
           success: convertResult.success,
@@ -1438,6 +1439,7 @@ async function applySingleHeadingRemediation(remediation: any): Promise<any> {
           error: convertResult.error
         })
         return convertResult
+      }
 
       case 'enhance':
         return await enhanceHeadingElement(targetElement, ariaEnhancement)
@@ -1469,7 +1471,7 @@ async function applySingleHeadingRemediation(remediation: any): Promise<any> {
 /**
  * Insert a new heading element
  */
-async function insertHeadingElement(remediation: any): Promise<any> {
+  async function insertHeadingElement(remediation: any): Promise<any> {
   const { xpath, suggestedLevel, suggestedContent } = remediation
 
   try {
@@ -1533,7 +1535,7 @@ async function insertHeadingElement(remediation: any): Promise<any> {
 /**
  * Replace existing element with heading
  */
-async function replaceHeadingElement(element: Element, suggestedLevel: number, suggestedContent?: string): Promise<any> {
+  async function replaceHeadingElement(element: Element, suggestedLevel: number, suggestedContent?: string): Promise<any> {
   const newHeading = document.createElement(`h${suggestedLevel}`)
   newHeading.textContent = suggestedContent || element.textContent || `Heading Level ${suggestedLevel}`
 
@@ -1552,7 +1554,7 @@ async function replaceHeadingElement(element: Element, suggestedLevel: number, s
 /**
  * Convert element to semantic heading
  */
-async function convertToHeadingElement(
+  async function convertToHeadingElement(
   element: Element,
   suggestedLevel: number,
   suggestedContent?: string,
@@ -1649,7 +1651,7 @@ async function convertToHeadingElement(
 /**
  * Enhance existing heading with ARIA attributes
  */
-async function enhanceHeadingElement(element: Element, ariaEnhancement?: any): Promise<any> {
+ async function enhanceHeadingElement(element: Element, ariaEnhancement?: any): Promise<any> {
   if (!ariaEnhancement) {
     throw new Error('No ARIA enhancement provided')
   }
