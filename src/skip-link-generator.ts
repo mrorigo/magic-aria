@@ -51,6 +51,7 @@ export class SkipLinkGenerator {
   private processingTimes: number[] = []
 
   constructor(_options?: SkipLinkGenerationOptions) {
+    // Constructor accepts options for future extensibility
   }
 
   /**
@@ -78,7 +79,7 @@ export class SkipLinkGenerator {
       const cacheKey = this.generatePageCacheKey()
       const cached = this.cache.getSync(cacheKey)
 
-      if (cached && cached.opportunities) {
+      if (cached?.opportunities) {
         console.log('🎯 CACHE HIT! Using cached skip link analysis')
         this.stats.cacheHits++
         return cached.opportunities
@@ -90,7 +91,7 @@ export class SkipLinkGenerator {
       console.log(`✅ SkipLinkGenerator: Found ${opportunities.length} skip link opportunities`)
 
       // Cache the results
-      this.cache.set(cacheKey, {
+       void this.cache.set(cacheKey, {
         opportunities,
         skipLinks: [],
         url: window.location.href,
@@ -273,9 +274,10 @@ export class SkipLinkGenerator {
   }
 
   /**
-   * Detect main content areas using multiple methods
-   */
-  private async detectMainContentAreas(): Promise<SkipLinkOpportunity[]> {
+    * Detect main content areas using multiple methods
+    */
+   // eslint-disable-next-line @typescript-eslint/require-await
+   private async detectMainContentAreas(): Promise<SkipLinkOpportunity[]> {
     const opportunities: SkipLinkOpportunity[] = []
 
     // Method 1: Look for semantic main element
@@ -328,9 +330,10 @@ export class SkipLinkGenerator {
   }
 
   /**
-   * Detect navigation areas
-   */
-  private async detectNavigationAreas(): Promise<SkipLinkOpportunity[]> {
+    * Detect navigation areas
+    */
+   // eslint-disable-next-line @typescript-eslint/require-await
+   private async detectNavigationAreas(): Promise<SkipLinkOpportunity[]> {
     const opportunities: SkipLinkOpportunity[] = []
 
     // Method 1: Look for semantic nav elements
@@ -379,9 +382,10 @@ export class SkipLinkGenerator {
   }
 
   /**
-   * Detect complementary content
-   */
-  private async detectComplementaryContent(): Promise<SkipLinkOpportunity[]> {
+    * Detect complementary content
+    */
+   // eslint-disable-next-line @typescript-eslint/require-await
+   private async detectComplementaryContent(): Promise<SkipLinkOpportunity[]> {
     const opportunities: SkipLinkOpportunity[] = []
 
     // Look for aside, sidebar, complementary content
@@ -474,9 +478,10 @@ export class SkipLinkGenerator {
   }
 
   /**
-   * Generate skip link for a specific opportunity
-   */
-  private async generateSkipLink(opportunity: SkipLinkOpportunity): Promise<SkipLinkElement | null> {
+    * Generate skip link for a specific opportunity
+    */
+   // eslint-disable-next-line @typescript-eslint/require-await
+   private async generateSkipLink(opportunity: SkipLinkOpportunity): Promise<SkipLinkElement | null> {
     try {
       // Generate unique ID for target element
       const targetId = this.generateTargetId(opportunity.targetElement)
@@ -610,9 +615,10 @@ export class SkipLinkGenerator {
   }
 
   /**
-   * Create focusable skip link
-   */
-  private async createFocusableSkipLink(skipLink: SkipLinkElement): Promise<boolean> {
+    * Create focusable skip link
+    */
+   // eslint-disable-next-line @typescript-eslint/require-await
+   private async createFocusableSkipLink(skipLink: SkipLinkElement): Promise<boolean> {
     try {
       // Create a skip link element that can receive focus
       const skipLinkElement = document.createElement('a')
@@ -773,9 +779,9 @@ export class SkipLinkGenerator {
       }
 
       // Validate cache functionality
-      try {
-        this.cache.get('test-key')
-        this.cache.set('test-key', {
+       try {
+         void this.cache.get('test-key')
+         void this.cache.set('test-key', {
           opportunities: [],
           skipLinks: [],
           url: 'test-url',

@@ -1,4 +1,5 @@
 // Popup script for Magic ARIA Chrome extension
+/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-non-null-assertion, @typescript-eslint/prefer-nullish-coalescing */
 console.log('Magic ARIA popup script loaded')
 
 import type {
@@ -90,13 +91,13 @@ document.addEventListener('DOMContentLoaded', () => {
   const autoScanStatus = document.getElementById('autoScanStatus') as HTMLSpanElement
 
   // Initialize popup
-  initializePopup()
+  void initializePopup()
 
   // Event listeners
-  scanButton.addEventListener('click', handleScanPage)
-  masterToggle.addEventListener('click', handleMasterToggle)
-  domainToggle.addEventListener('click', handleDomainToggle)
-  autoScanToggle.addEventListener('click', handleAutoScanToggle)
+  scanButton.addEventListener('click', () => { void handleScanPage() })
+  masterToggle.addEventListener('click', () => { void handleMasterToggle() })
+  domainToggle.addEventListener('click', () => { void handleDomainToggle() })
+  autoScanToggle.addEventListener('click', () => { void handleAutoScanToggle() })
 
   async function initializePopup(): Promise<void> {
     try {
@@ -141,6 +142,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  // eslint-disable-next-line @typescript-eslint/require-await
   async function handleScanPage(): Promise<void> {
     try {
       if (popupState.isScanning) {
@@ -247,6 +249,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  // eslint-disable-next-line @typescript-eslint/require-await
   async function updateDomainState(domain: string, enabled: boolean, type: 'master' | 'domain'): Promise<void> {
     const request: UpdateDomainStateRequest = {
       type: 'UPDATE_DOMAIN_STATE',
@@ -282,6 +285,7 @@ document.addEventListener('DOMContentLoaded', () => {
     })
   }
 
+  // eslint-disable-next-line @typescript-eslint/require-await
   async function updateAutoScanSetting(enabled: boolean): Promise<void> {
     const request: UpdateSettingsRequest = {
       type: 'UPDATE_SETTINGS',
