@@ -53,6 +53,7 @@ export class ColorContrastAnalyzer {
 
 
   constructor(_options?: ContrastAnalysisOptions) {
+    // Constructor accepts options for future extensibility
   }
 
   /**
@@ -68,21 +69,21 @@ export class ColorContrastAnalyzer {
    }
 
   /**
-   * Analyze contrast ratios for all elements on the page
-   * Follows WCAG 2.1 standards for contrast calculation
-   */
-  async analyzeContrastRatios(_options?: ContrastAnalysisOptions): Promise<ContrastIssue[]> {
+    * Analyze contrast ratios for all elements on the page
+    * Follows WCAG 2.1 standards for contrast calculation
+    */
+   analyzeContrastRatios(_options?: ContrastAnalysisOptions): ContrastIssue[] {
     const issues: ContrastIssue[] = []
     const elements = document.querySelectorAll('*')
 
     console.log('🔍 ColorContrastAnalyzer: Starting contrast analysis for all elements...')
 
     for (const element of elements) {
-      const contrastIssue = await this.analyzeElementContrast(element as HTMLElement)
-      if (contrastIssue) {
-        issues.push(contrastIssue)
-      }
-    }
+       const contrastIssue = this.analyzeElementContrast(element as HTMLElement)
+       if (contrastIssue) {
+         issues.push(contrastIssue)
+       }
+     }
 
     console.log(`✅ ColorContrastAnalyzer: Found ${issues.length} contrast issues`)
 
@@ -90,9 +91,9 @@ export class ColorContrastAnalyzer {
   }
 
   /**
-   * Analyze contrast for a single element
-   */
-  private async analyzeElementContrast(element: HTMLElement): Promise<ContrastIssue | null> {
+    * Analyze contrast for a single element
+    */
+   private analyzeElementContrast(element: HTMLElement): ContrastIssue | null {
     try {
       const styles = window.getComputedStyle(element)
       const foregroundColor = styles.color
@@ -354,8 +355,8 @@ export class ColorContrastAnalyzer {
       }
 
       // Handle rgb/rgba colors
-      const rgbMatch = normalizedColor.match(/rgb\((\d+),\s*(\d+),\s*(\d+)\)/) ||
-                      normalizedColor.match(/rgba\((\d+),\s*(\d+),\s*(\d+),\s*[\d.]+\)/)
+       const rgbMatch = normalizedColor.match(/rgb\((\d+),\s*(\d+),\s*(\d+)\)/) ??
+                       normalizedColor.match(/rgba\((\d+),\s*(\d+),\s*(\d+),\s*[\d.]+\)/)
       if (rgbMatch) {
         return {
           r: parseInt(rgbMatch[1]),
@@ -365,8 +366,8 @@ export class ColorContrastAnalyzer {
       }
 
       // Handle hsl/hsla colors (convert to RGB)
-      const hslMatch = normalizedColor.match(/hsl\((\d+),\s*(\d+)%,\s*(\d+)%\)/) ||
-                      normalizedColor.match(/hsla\((\d+),\s*(\d+)%,\s*(\d+)%,\s*[\d.]+\)/)
+       const hslMatch = normalizedColor.match(/hsl\((\d+),\s*(\d+)%,\s*(\d+)%\)/) ??
+                       normalizedColor.match(/hsla\((\d+),\s*(\d+)%,\s*(\d+)%,\s*[\d.]+\)/)
       if (hslMatch) {
         return this.hslToRgb(
           parseInt(hslMatch[1]),
@@ -557,7 +558,7 @@ export class ColorContrastAnalyzer {
         element: issue.elementReference,
         currentContrast: issue.contrastRatio,
         requiredContrast: issue.requiredRatio,
-        suggestedColors: bestOption.suggestedColors || {
+        suggestedColors: bestOption.suggestedColors ?? {
           foreground: issue.foregroundColor,
           background: issue.backgroundColor,
           alternatives: [],
@@ -565,7 +566,7 @@ export class ColorContrastAnalyzer {
         },
         cssSuggestion: bestOption.css,
         confidence: bestOption.confidence,
-        reasoning: bestOption.reasoning || 'Generated remediation option',
+        reasoning: bestOption.reasoning ?? 'Generated remediation option',
         alternatives: remediationOptions.map(opt => ({
           type: opt.type,
           css: opt.css,
@@ -593,8 +594,8 @@ export class ColorContrastAnalyzer {
 
     try {
       // Option 1: CSS color modification
-      const cssOption = await this.generateCSSColorOption(issue)
-      if (cssOption) options.push(cssOption)
+       const cssOption = this.generateCSSColorOption(issue)
+       if (cssOption) options.push(cssOption)
 
       // Option 2: Text shadow enhancement
       const shadowOption = this.generateTextShadowOption(issue)
@@ -616,9 +617,9 @@ export class ColorContrastAnalyzer {
   }
 
   /**
-   * Generate CSS color modification option
-   */
-  private async generateCSSColorOption(issue: ContrastIssue): Promise<RemediationOption | null> {
+    * Generate CSS color modification option
+    */
+   private generateCSSColorOption(issue: ContrastIssue): RemediationOption | null {
     try {
       const foregroundColor = this.generateAccessibleColor(
         issue.foregroundColor,
@@ -921,9 +922,11 @@ Return only the CSS suggestions, no explanations.`
       }
 
       try {
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
         const response = await chrome.runtime.sendMessage(aiRequest)
 
         if (response?.success && response?.data?.text) {
+          // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
           return { text: response.data.text }
         }
 
@@ -1010,8 +1013,8 @@ Return only the CSS suggestions, no explanations.`
 
       // Validate cache functionality
       try {
-        this.cache.get('test-key')
-        this.cache.set('test-key', {
+        void this.cache.get('test-key')
+        void this.cache.set('test-key', {
           analysis: {
             totalElements: 0,
             issues: [],

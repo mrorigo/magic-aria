@@ -2,6 +2,7 @@
  * Background script for Magic ARIA Chrome extension
  * Handles communication between popup, content scripts, and extension lifecycle
  */
+/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-non-null-assertion, @typescript-eslint/prefer-nullish-coalescing, @typescript-eslint/no-misused-promises, @typescript-eslint/require-await */
 
 import type {
   ExtensionMessage,
@@ -76,13 +77,13 @@ async function initializeBackgroundServices() {
     console.log('AI service initialized:', initialized)
 
     // Check model status periodically
-    setInterval(async () => {
-      try {
-        await aiService.validateModel()
-      } catch (error) {
-        console.debug('Model validation check failed:', error)
-      }
-    }, 60000) // Check every minute
+     setInterval(async () => {
+       try {
+         await aiService.validateModel()
+       } catch (error) {
+         console.debug('Model validation check failed:', error)
+       }
+     }, 60000) // Check every minute
   } catch (error) {
     console.error('Failed to initialize AI service:', error)
   }
@@ -108,10 +109,10 @@ async function initializeBackgroundServices() {
 }
 
 // Handle extension installation and updates
-chrome.runtime.onInstalled.addListener(async (details) => {
-  console.log('Magic ARIA extension installed/updated:', details.reason)
-  await initializeBackgroundServices()
-})
+ chrome.runtime.onInstalled.addListener(async (details) => {
+   console.log('Magic ARIA extension installed/updated:', details.reason)
+   void initializeBackgroundServices()
+ })
 
 // Initialize on startup (for when extension is already installed)
 initializeBackgroundServices().catch(error => {
@@ -130,74 +131,74 @@ chrome.runtime.onMessage.addListener((message: ExtensionMessage, sender, sendRes
 
   try {
     // Route message based on type
-    switch (message.type) {
-      case 'SCAN_REQUEST':
-        handleScanRequest(message as AccessibilityScanRequest, sender, sendResponse)
-        break
+     switch (message.type) {
+       case 'SCAN_REQUEST':
+         void handleScanRequest(message as AccessibilityScanRequest, sender, sendResponse)
+         break
 
-      case 'SCAN_RESULT':
-        handleScanResult(message as ScanResult, sender, sendResponse)
-        break
+       case 'SCAN_RESULT':
+         void handleScanResult(message as ScanResult, sender, sendResponse)
+         break
 
-      case 'GET_STATE':
-        handleGetState(sendResponse)
-        break
+       case 'GET_STATE':
+         void handleGetState(sendResponse)
+         break
 
-      case 'TOGGLE_EXTENSION':
-        handleToggleExtension(message as ToggleRequest, sendResponse)
-        break
+       case 'TOGGLE_EXTENSION':
+         void handleToggleExtension(message as ToggleRequest, sendResponse)
+         break
 
-      case 'UPDATE_SETTINGS':
-        handleUpdateSettings(message as UpdateSettingsRequest, sendResponse)
-        break
+       case 'UPDATE_SETTINGS':
+         void handleUpdateSettings(message as UpdateSettingsRequest, sendResponse)
+         break
 
-      case 'CONTENT_SCRIPT_READY':
-        handleContentScriptReady(message as ContentScriptReady, sender, sendResponse)
-        break
+       case 'CONTENT_SCRIPT_READY':
+         void handleContentScriptReady(message as ContentScriptReady, sender, sendResponse)
+         break
 
-      case 'DOM_ANALYSIS_REQUEST':
-        handleDOMAnalysisRequest(message as DOMAnalysisRequest, sender, sendResponse)
-        break
+       case 'DOM_ANALYSIS_REQUEST':
+         void handleDOMAnalysisRequest(message as DOMAnalysisRequest, sender, sendResponse)
+         break
 
-      case 'AI_REQUEST':
-        handleAIRequest(message as AIRequest, sender, sendResponse)
-        break
+       case 'AI_REQUEST':
+         void handleAIRequest(message as AIRequest, sender, sendResponse)
+         break
 
-      case 'GET_DOMAIN_STATE':
-        handleGetDomainState(message as GetDomainStateRequest, sendResponse)
-        break
+       case 'GET_DOMAIN_STATE':
+         void handleGetDomainState(message as GetDomainStateRequest, sendResponse)
+         break
 
-      case 'UPDATE_DOMAIN_STATE':
-        handleUpdateDomainState(message as UpdateDomainStateRequest, sendResponse)
-        break
+       case 'UPDATE_DOMAIN_STATE':
+         void handleUpdateDomainState(message as UpdateDomainStateRequest, sendResponse)
+         break
 
-      case 'GENERATE_ALT_TEXT':
-        handleGenerateAltTextRequest(message, sender, sendResponse)
-        break
+       case 'GENERATE_ALT_TEXT':
+         void handleGenerateAltTextRequest(message, sender, sendResponse)
+         break
 
-      case 'GET_ALT_TEXT_STATS':
-        handleGetAltTextStats(sender, sendResponse)
-        break
+       case 'GET_ALT_TEXT_STATS':
+         void handleGetAltTextStats(sender, sendResponse)
+         break
 
-      case 'FETCH_IMAGE':
-        handleImageFetch(message as FetchImageRequest, sender, sendResponse)
-        break
+       case 'FETCH_IMAGE':
+         void handleImageFetch(message as FetchImageRequest, sender, sendResponse)
+         break
 
-      case 'GENERATE_ALT_TEXT_WITH_IMAGE':
-        handleGenerateAltTextWithImage(message, sender, sendResponse)
-        break
+       case 'GENERATE_ALT_TEXT_WITH_IMAGE':
+         void handleGenerateAltTextWithImage(message, sender, sendResponse)
+         break
 
-      case 'GENERATE_ALT_TEXT_TEXT_ONLY':
-        handleGenerateAltTextTextOnly(message, sender, sendResponse)
-        break
+       case 'GENERATE_ALT_TEXT_TEXT_ONLY':
+         void handleGenerateAltTextTextOnly(message, sender, sendResponse)
+         break
 
-      case 'CACHE_OPERATION':
-        handleCacheOperation(message, sender, sendResponse)
-        break
+       case 'CACHE_OPERATION':
+         void handleCacheOperation(message, sender, sendResponse)
+         break
 
-      default:
-        handleUnknownMessage(message, sendResponse)
-    }
+       default:
+         handleUnknownMessage(message, sendResponse)
+     }
   } catch (error) {
     console.error('💥 ════════════════════════════════════════════════════════════════')
     console.error('💥 BACKGROUND MESSAGE HANDLER ERROR')
@@ -411,7 +412,7 @@ async function handleAIRequest(
     console.log('🧠 ⏰ Request timestamp:', message.timestamp ? new Date(message.timestamp).toISOString() : 'Not provided')
 
     switch (message.action) {
-      case 'GENERATE_TEXT':
+      case 'GENERATE_TEXT': {
         if (!message.prompt) {
           sendErrorResponse(sendResponse, 'MISSING_PROMPT', 'No prompt provided')
           return
@@ -420,20 +421,24 @@ async function handleAIRequest(
         const textResult = await aiService.generateText(message.prompt)
         sendSuccessResponse(sendResponse, { text: textResult })
         break
+      }
 
-      case 'VALIDATE_MODEL':
+      case 'VALIDATE_MODEL': {
         const modelStatus = await aiService.validateModel()
         const serviceStatus = aiService.getStatus()
         sendSuccessResponse(sendResponse, { modelStatus, serviceStatus })
         break
+      }
 
-      case 'CREATE_SESSION':
+      case 'CREATE_SESSION': {
         const session = await aiService.createSession(message.options as any)
         sendSuccessResponse(sendResponse, { sessionId: session.id })
         break
+      }
 
-      default:
+      default: {
         sendErrorResponse(sendResponse, 'UNKNOWN_AI_ACTION', `Unknown AI action: ${message.action}`)
+      }
     }
   } catch (error) {
     console.error('🧠 💥 ════════════════════════════════════════════════════════════════')
@@ -565,7 +570,7 @@ async function handleImageFetch(
     console.log('🖼️ 🔗 Image URL:', message.imageUrl)
 
     // Validate the request
-    const validationResult = await validateImageRequest(message.imageUrl, message.options)
+     const validationResult = await validateImageRequest(message.imageUrl, message.options)
     if (!validationResult.isValid) {
       sendErrorResponse(sendResponse, 'VALIDATION_ERROR', validationResult.error || 'Invalid image request')
       return
@@ -1101,7 +1106,7 @@ function sendSuccessResponse(sendResponse: (response: any) => void, data?: any):
 }
 
 // Validate image request for security and safety
-async function validateImageRequest(
+ async function validateImageRequest(
   imageUrl: string,
   options?: ImageFetchOptions
 ): Promise<{ isValid: boolean; error?: string; warnings?: string[] }> {

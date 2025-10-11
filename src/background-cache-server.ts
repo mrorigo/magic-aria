@@ -56,8 +56,8 @@ const DEFAULT_CONFIG: CacheServerConfig = {
  */
 export class PersistentCacheServer {
   private config: CacheServerConfig
-  private cleanupTimer: NodeJS.Timeout | null = null
-  private quotaTimer: NodeJS.Timeout | null = null
+  private cleanupTimer: number | null = null
+   private quotaTimer: number | null = null
   private isInitialized = false
 
   /**
@@ -171,10 +171,11 @@ export class PersistentCacheServer {
       const storageKey = this.generateStorageKey(url, key)
       const domain = this.extractDomain(url)
       const now = Date.now()
-      const ttl = customTTL || this.config.defaultTTL
+      const ttl = customTTL ?? this.config.defaultTTL
 
       const storedEntry: StoredCacheEntry = {
-        value: entry,
+         // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+         value: entry,
         timestamp: now,
         expiresAt: now + ttl,
         domain,
@@ -301,7 +302,8 @@ export class PersistentCacheServer {
   private async getFromStorage(key: StorageKey): Promise<StoredCacheEntry | null> {
     try {
       const result = await chrome.storage.local.get([key])
-      return result[key] || null
+       // eslint-disable-next-line @typescript-eslint/no-unsafe-return
+       return result[key] ?? null
     } catch (error) {
       console.error(`Storage GET error for key ${key}:`, error)
       return null
@@ -551,44 +553,47 @@ export class PersistentCacheServer {
    * Start the cleanup timer
    */
   private startCleanupTimer(): void {
-    this.cleanupTimer = setInterval(async () => {
-      try {
-        await this.performCleanup()
-      } catch (error) {
-        console.error(`Error in cleanup timer:`, error)
-      }
-    }, this.config.cleanupInterval)
+     // eslint-disable-next-line @typescript-eslint/no-misused-promises, @typescript-eslint/no-unsafe-assignment
+     this.cleanupTimer = setInterval(async () => {
+       try {
+         await this.performCleanup()
+       } catch (error) {
+         console.error(`Error in cleanup timer:`, error)
+       }
+     }, this.config.cleanupInterval) as any
 
-    console.log(`🕒 Cleanup timer started (interval: ${this.config.cleanupInterval}ms)`)
-  }
+     console.log(`🕒 Cleanup timer started (interval: ${this.config.cleanupInterval}ms)`)
+   }
 
   /**
    * Start the quota monitoring timer
    */
   private startQuotaTimer(): void {
-    this.quotaTimer = setInterval(async () => {
-      try {
-        const quota = await this.getStorageQuota()
+     // eslint-disable-next-line @typescript-eslint/no-misused-promises, @typescript-eslint/no-unsafe-assignment
+     this.quotaTimer = setInterval(async () => {
+       try {
+         const quota = await this.getStorageQuota()
 
-        if (quota.usagePercentage > 80) {
-          console.warn(`⚠️ Storage usage at ${Math.round(quota.usagePercentage)}%`)
-        }
+         if (quota.usagePercentage > 80) {
+           console.warn(`⚠️ Storage usage at ${Math.round(quota.usagePercentage)}%`)
+         }
 
-        if (quota.usagePercentage > 95) {
-          console.error(`🚨 Storage usage critical at ${Math.round(quota.usagePercentage)}%`)
-        }
-      } catch (error) {
-        console.error(`Error in quota timer:`, error)
-      }
-    }, this.config.quotaCheckInterval)
+         if (quota.usagePercentage > 95) {
+           console.error(`🚨 Storage usage critical at ${Math.round(quota.usagePercentage)}%`)
+         }
+       } catch (error) {
+         console.error(`Error in quota timer:`, error)
+       }
+     }, this.config.quotaCheckInterval) as any
 
-    console.log(`📊 Quota monitoring timer started (interval: ${this.config.quotaCheckInterval}ms)`)
-  }
+     console.log(`📊 Quota monitoring timer started (interval: ${this.config.quotaCheckInterval}ms)`)
+   }
 
   /**
    * Schedule a quota check for immediate execution
    */
   private scheduleQuotaCheck(): void {
+    // eslint-disable-next-line @typescript-eslint/no-misused-promises
     setTimeout(async () => {
       try {
         const quota = await this.getStorageQuota()
