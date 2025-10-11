@@ -4,25 +4,25 @@
  */
 
 import type {
-     ExtensionMessage,
-     AccessibilityScanRequest,
-     ScanResult,
-     ToggleRequest,
-     ExtensionState,
-     UpdateSettingsRequest,
-     ErrorResponse,
-     SuccessResponse,
-     ContentScriptReady,
-     DOMAnalysisRequest,
-     ExtensionSettings,
-     AIRequest,
-     DomainSettings,
-     GetDomainStateRequest,
-     UpdateDomainStateRequest,
-     FetchImageRequest,
-     FetchImageResponse,
-     ImageFetchOptions
-   } from './types.js'
+  ExtensionMessage,
+  AccessibilityScanRequest,
+  ScanResult,
+  ToggleRequest,
+  ExtensionState,
+  UpdateSettingsRequest,
+  ErrorResponse,
+  SuccessResponse,
+  ContentScriptReady,
+  DOMAnalysisRequest,
+  ExtensionSettings,
+  AIRequest,
+  DomainSettings,
+  GetDomainStateRequest,
+  UpdateDomainStateRequest,
+  FetchImageRequest,
+  FetchImageResponse,
+  ImageFetchOptions
+} from './types.js'
 
 import { aiService } from './ai-service.js'
 import { PersistentCacheServer } from './background-cache-server.js'
@@ -110,7 +110,6 @@ async function initializeBackgroundServices() {
 // Handle extension installation and updates
 chrome.runtime.onInstalled.addListener(async (details) => {
   console.log('Magic ARIA extension installed/updated:', details.reason)
-
   await initializeBackgroundServices()
 })
 
@@ -121,13 +120,13 @@ initializeBackgroundServices().catch(error => {
 
 // Handle messages from content scripts and popup
 chrome.runtime.onMessage.addListener((message: ExtensionMessage, sender, sendResponse) => {
-   console.log('🔔 ════════════════════════════════════════════════════════════════')
-   console.log('🔔 🚨 BACKGROUND RECEIVED MESSAGE')
-   console.log('🔔 ════════════════════════════════════════════════════════════════')
-   console.log('🔔 📨 Message type:', message.type)
-   console.log('🔔 👤 Sender ID:', sender.id)
-   console.log('🔔 🏷️ Sender tab ID:', sender.tab?.id)
-   console.log('🔔 📋 Full message:', JSON.stringify(message, null, 2))
+  console.log('🔔 ════════════════════════════════════════════════════════════════')
+  console.log('🔔 🚨 BACKGROUND RECEIVED MESSAGE')
+  console.log('🔔 ════════════════════════════════════════════════════════════════')
+  console.log('🔔 📨 Message type:', message.type)
+  console.log('🔔 👤 Sender ID:', sender.id)
+  console.log('🔔 🏷️ Sender tab ID:', sender.tab?.id)
+  console.log('🔔 📋 Full message:', JSON.stringify(message, null, 2))
 
   try {
     // Route message based on type
@@ -141,9 +140,6 @@ chrome.runtime.onMessage.addListener((message: ExtensionMessage, sender, sendRes
         break
 
       case 'GET_STATE':
-        console.log('🔄 ════════════════════════════════════════════════════════════════')
-        console.log('🔄 PROCESSING GET_STATE REQUEST')
-        console.log('🔄 ════════════════════════════════════════════════════════════════')
         handleGetState(sendResponse)
         break
 
@@ -187,12 +183,12 @@ chrome.runtime.onMessage.addListener((message: ExtensionMessage, sender, sendRes
         handleImageFetch(message as FetchImageRequest, sender, sendResponse)
         break
 
-      case 'MULTIMODAL_REQUEST':
-        handleMultimodalRequest(message, sender, sendResponse)
+      case 'GENERATE_ALT_TEXT_WITH_IMAGE':
+        handleGenerateAltTextWithImage(message, sender, sendResponse)
         break
 
-      case 'TEXT_ONLY_REQUEST':
-        handleTextOnlyRequest(message, sender, sendResponse)
+      case 'GENERATE_ALT_TEXT_TEXT_ONLY':
+        handleGenerateAltTextTextOnly(message, sender, sendResponse)
         break
 
       case 'CACHE_OPERATION':
@@ -218,11 +214,11 @@ chrome.runtime.onMessage.addListener((message: ExtensionMessage, sender, sendRes
 // Handle accessibility scan requests
 async function handleScanRequest(
   message: AccessibilityScanRequest,
-  _sender: chrome.runtime.MessageSender,
+  sender: chrome.runtime.MessageSender,
   sendResponse: (response: any) => void
 ): Promise<void> {
   try {
-    const tabId = message.tabId || _sender.tab?.id
+    const tabId = message.tabId || sender.tab?.id
 
     if (!tabId) {
       sendErrorResponse(sendResponse, 'NO_TAB_ID', 'Cannot identify target tab for scanning')
@@ -291,7 +287,6 @@ async function handleGetState(sendResponse: (response: any) => void): Promise<vo
       hasSettings: !!state.settings,
       settingsAutoScan: state.settings?.autoScan
     })
-    // Send state response directly (it already has correct type structure)
     sendResponse(state)
     console.log('Background: Sent state response to popup')
   } catch (error) {
@@ -375,11 +370,11 @@ async function handleContentScriptReady(
 // Handle DOM analysis requests
 async function handleDOMAnalysisRequest(
   message: DOMAnalysisRequest,
-  _sender: chrome.runtime.MessageSender,
+  sender: chrome.runtime.MessageSender,
   sendResponse: (response: any) => void
 ): Promise<void> {
   try {
-    const tabId = _sender.tab?.id
+    const tabId = sender.tab?.id
 
     if (!tabId) {
       sendErrorResponse(sendResponse, 'NO_TAB_ID', 'Cannot identify target tab for DOM analysis')
@@ -406,7 +401,6 @@ async function handleAIRequest(
   _sender: chrome.runtime.MessageSender,
   sendResponse: (response: any) => void
 ): Promise<void> {
-  const requestStartTime = performance.now()
   try {
     console.log('🧠 ════════════════════════════════════════════════════════════════')
     console.log('🧠 🚀 BACKGROUND AI REQUEST RECEIVED')
@@ -415,63 +409,30 @@ async function handleAIRequest(
     console.log('🧠 📝 Prompt length:', message.prompt?.length)
     console.log('🧠 👤 Sender tab ID:', _sender.tab?.id)
     console.log('🧠 ⏰ Request timestamp:', message.timestamp ? new Date(message.timestamp).toISOString() : 'Not provided')
-    console.log('🧠 📋 Full request object:', JSON.stringify(message, null, 2))
 
     switch (message.action) {
       case 'GENERATE_TEXT':
-        console.log('🧠 📝 ════════════════════════════════════════════════════════════════')
-        console.log('🧠 📝 PROCESSING GENERATE_TEXT REQUEST')
-        console.log('🧠 📝 ════════════════════════════════════════════════════════════════')
-
         if (!message.prompt) {
-          console.error('🧠 ❌ NO PROMPT PROVIDED IN GENERATE_TEXT REQUEST')
           sendErrorResponse(sendResponse, 'MISSING_PROMPT', 'No prompt provided')
           return
         }
 
-        console.log('🧠 🤖 ════════════════════════════════════════════════════════════════')
-        console.log('🧠 🤖 CALLING AI SERVICE')
-        console.log('🧠 🤖 ════════════════════════════════════════════════════════════════')
-        console.log('🧠 📝 PROMPT BEING SENT TO AI SERVICE:')
-        console.log('🧠 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
-        console.log(message.prompt)
-        console.log('🧠 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
-
-        console.log('🧠 🤖 Calling aiService.generateText()...')
         const textResult = await aiService.generateText(message.prompt)
-
-        console.log('🧠 ✅ ════════════════════════════════════════════════════════════════')
-        console.log('🧠 ✅ AI SERVICE RESPONSE RECEIVED')
-        console.log('🧠 ✅ ════════════════════════════════════════════════════════════════')
-        console.log('🧠 📏 Response length:', textResult.length, 'characters')
-        console.log('🧠 👀 RESPONSE CONTENT:')
-        console.log('🧠 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
-        console.log(textResult)
-        console.log('🧠 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
-        console.log('🧠 ⏱️  Processing time:', Math.round(performance.now() - requestStartTime), 'ms')
-
         sendSuccessResponse(sendResponse, { text: textResult })
-        console.log('🧠 📤 Success response sent back to content script')
         break
 
       case 'VALIDATE_MODEL':
-        console.log('🧠 🔍 Validating AI model...')
         const modelStatus = await aiService.validateModel()
         const serviceStatus = aiService.getStatus()
-        console.log('🧠 ✅ Model validation completed:', modelStatus)
-        console.log('🧠 📊 Service status:', serviceStatus)
         sendSuccessResponse(sendResponse, { modelStatus, serviceStatus })
         break
 
       case 'CREATE_SESSION':
-        console.log('🧠 🔧 Creating AI session...')
         const session = await aiService.createSession(message.options as any)
-        console.log('🧠 ✅ Session created:', session.id)
         sendSuccessResponse(sendResponse, { sessionId: session.id })
         break
 
       default:
-        console.error('🧠 ❌ UNKNOWN AI ACTION:', message.action)
         sendErrorResponse(sendResponse, 'UNKNOWN_AI_ACTION', `Unknown AI action: ${message.action}`)
     }
   } catch (error) {
@@ -480,23 +441,8 @@ async function handleAIRequest(
     console.error('🧠 💥 ════════════════════════════════════════════════════════════════')
     console.error('🧠 🎯 Action:', message.action)
     console.error('🧠 💥 Error details:', error)
-    console.error('🧠 📝 Prompt was:', message.prompt?.substring(0, 200) + (message.prompt && message.prompt.length > 200 ? '...' : ''))
-    console.error('🧠 ⏱️  Failed after:', Math.round(performance.now() - requestStartTime), 'ms')
-
-    // Enhanced error logging for specific error types
-    if (error instanceof Error) {
-      if (error.name === 'QuotaExceededError') {
-        console.error('🧠 🚫 QUOTA EXCEEDED: AI service quota limit reached')
-      } else if (error.message.includes('network')) {
-        console.error('🧠 🌐 NETWORK ERROR: Cannot connect to AI service')
-      } else if (error.message.includes('timeout')) {
-        console.error('🧠 ⏰ TIMEOUT ERROR: AI service request timed out')
-      }
-    }
-
     sendErrorResponse(sendResponse, 'AI_REQUEST_ERROR', (error as Error).message)
   }
-  console.log('🧠 🏁 ════════════════════════════════════════════════════════════════')
 }
 
 // Handle get domain state requests
@@ -539,11 +485,11 @@ async function handleUpdateDomainState(
 // Handle alt text generation requests
 async function handleGenerateAltTextRequest(
   message: any,
-  sender: chrome.runtime.MessageSender,
+  _sender: chrome.runtime.MessageSender,
   sendResponse: (response: any) => void
 ): Promise<void> {
   try {
-    const tabId = sender.tab?.id
+    const tabId = _sender.tab?.id
 
     if (!tabId) {
       sendErrorResponse(sendResponse, 'NO_TAB_ID', 'Cannot identify target tab for alt text generation')
@@ -581,11 +527,11 @@ async function handleGenerateAltTextRequest(
 
 // Handle get alt text stats requests
 async function handleGetAltTextStats(
-  sender: chrome.runtime.MessageSender,
+  _sender: chrome.runtime.MessageSender,
   sendResponse: (response: any) => void
 ): Promise<void> {
   try {
-    const tabId = sender.tab?.id
+    const tabId = _sender.tab?.id
 
     if (!tabId) {
       sendErrorResponse(sendResponse, 'NO_TAB_ID', 'Cannot identify target tab for alt text stats')
@@ -603,6 +549,401 @@ async function handleGetAltTextStats(
   } catch (error) {
     console.error('Error getting alt text stats:', error)
     sendErrorResponse(sendResponse, 'ALT_TEXT_STATS_ERROR', (error as Error).message)
+  }
+}
+
+// Handle image fetch requests from content scripts
+async function handleImageFetch(
+  message: FetchImageRequest,
+  _sender: chrome.runtime.MessageSender,
+  sendResponse: (response: any) => void
+): Promise<void> {
+  try {
+    console.log('🖼️ ════════════════════════════════════════════════════════════════')
+    console.log('🖼️ 📸 BACKGROUND IMAGE FETCH REQUEST')
+    console.log('🖼️ ════════════════════════════════════════════════════════════════')
+    console.log('🖼️ 🔗 Image URL:', message.imageUrl)
+
+    // Validate the request
+    const validationResult = await validateImageRequest(message.imageUrl, message.options)
+    if (!validationResult.isValid) {
+      sendErrorResponse(sendResponse, 'VALIDATION_ERROR', validationResult.error || 'Invalid image request')
+      return
+    }
+
+    // Fetch the image with security measures
+    const fetchResult = await fetchImageSecurely(message.imageUrl, message.options)
+
+    console.log('🖼️ ✅ ════════════════════════════════════════════════════════════════')
+    console.log('🖼️ ✅ IMAGE FETCH COMPLETED SUCCESSFULLY')
+    console.log('🖼️ ✅ ════════════════════════════════════════════════════════════════')
+    console.log('🖼️ 📏 Content type:', fetchResult.contentType)
+    console.log('🖼️ 📊 Size:', fetchResult.size, 'bytes')
+
+    // Send success response
+    const response: FetchImageResponse = {
+      type: 'FETCH_IMAGE_RESPONSE',
+      requestId: message.requestId,
+      success: true,
+      blob: fetchResult.blob,
+      contentType: fetchResult.contentType,
+      size: fetchResult.size,
+      timestamp: Date.now()
+    }
+
+    sendResponse(response)
+    console.log('🖼️ 📤 Success response sent to content script')
+
+  } catch (error) {
+    console.error('🖼️ 💥 ════════════════════════════════════════════════════════════════')
+    console.error('🖼️ 💥 CRITICAL ERROR IN IMAGE FETCH HANDLER')
+    console.error('🖼️ 💥 ════════════════════════════════════════════════════════════════')
+    console.error('🖼️ 🔗 URL:', message.imageUrl)
+    console.error('🖼️ 💥 Error details:', error)
+
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred'
+    sendErrorResponse(sendResponse, 'FETCH_ERROR', errorMessage)
+  }
+}
+
+// Handle alt text generation with image request from content scripts
+async function handleGenerateAltTextWithImage(
+  message: any,
+  _sender: chrome.runtime.MessageSender,
+  sendResponse: (response: any) => void
+): Promise<void> {
+
+  try {
+    console.log('🖼️ ════════════════════════════════════════════════════════════════')
+    console.log('🖼️ 📸 BACKGROUND ALT TEXT WITH IMAGE REQUEST')
+    console.log('🖼️ ════════════════════════════════════════════════════════════════')
+    console.log('🖼️ 🔗 Image URL:', message.imageSrc)
+    console.log('🖼️ 📝 Context length:', message.context?.length || 0)
+
+    if (!message.imageSrc) {
+      sendErrorResponse(sendResponse, 'MISSING_IMAGE_SRC', 'No image source provided')
+      return
+    }
+
+    // Fetch image in background script (where Prompt API works)
+    let imageBlob: Blob | null = null
+    try {
+      const fetchResult = await fetchImageSecurely(message.imageSrc, {
+        timeout: 10000,
+        maxSize: 10 * 1024 * 1024,
+        allowedContentTypes: ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp', 'image/svg+xml']
+      })
+      imageBlob = fetchResult.blob
+      console.log('🖼️ ✅ Image fetched successfully:', fetchResult.size, 'bytes')
+    } catch (fetchError) {
+      console.warn('🖼️ ⚠️  Image fetch failed, will use text-only mode:', fetchError)
+    }
+
+    // Generate alt text using AI service
+    const promptText = `You are an expert at writing concise, meaningful alt text for images.
+Describe this image in a way that's helpful for screen reader users.
+Focus on the main subject and any text content.
+Keep descriptions under 125 characters.
+
+${message.context ? `Context: ${message.context}` : ''}
+Image source: ${message.imageSrc}
+
+Generate appropriate alt text:`
+
+    let responseText: string
+    if (imageBlob) {
+      // Use multimodal generation with image
+      console.log('🖼️ 🤖 Using multimodal AI generation with image')
+      responseText = await aiService.generateTextMultimodal(promptText, [imageBlob])
+    } else {
+      // Fallback to text-only generation
+      console.log('📝 🤖 Using text-only AI generation (no image available)')
+      responseText = await aiService.generateText(promptText)
+    }
+
+    const processingTime = performance.now() - performance.now()
+    console.log('🖼️ ✅ ════════════════════════════════════════════════════════════════')
+    console.log('🖼️ ✅ ALT TEXT GENERATION COMPLETED')
+    console.log('🖼️ ✅ ════════════════════════════════════════════════════════════════')
+    console.log('🖼️ 📏 Response length:', responseText.length, 'characters')
+    console.log('🖼️ 🖼️  Used image:', imageBlob ? 'Yes' : 'No')
+    console.log('🖼️ ⏱️  Processing time:', processingTime.toFixed(2), 'ms')
+
+    // Send response back to content script
+    sendResponse({
+      type: 'ALT_TEXT_RESPONSE',
+      requestId: message.requestId,
+      success: true,
+      text: responseText,
+      usedImage: !!imageBlob,
+      timestamp: Date.now()
+    })
+
+  } catch (error) {
+    const processingTime = performance.now() - performance.now()
+
+    console.error('🖼️ ❌ ════════════════════════════════════════════════════════════════')
+    console.error('🖼️ ❌ ALT TEXT WITH IMAGE REQUEST FAILED')
+    console.error('🖼️ ❌ ════════════════════════════════════════════════════════════════')
+    console.error('🖼️ 💥 Error details:', error)
+    console.error('🖼️ ⏱️  Failed after:', processingTime.toFixed(2), 'ms')
+
+    sendResponse({
+      type: 'ALT_TEXT_RESPONSE',
+      requestId: message.requestId,
+      success: false,
+      error: error instanceof Error ? error.message : 'Unknown alt text generation error',
+      timestamp: Date.now()
+    })
+  }
+}
+
+// Handle text-only alt text generation request from content scripts
+async function handleGenerateAltTextTextOnly(
+  message: any,
+  _sender: chrome.runtime.MessageSender,
+  sendResponse: (response: any) => void
+): Promise<void> {
+
+  try {
+    console.log('📝 ════════════════════════════════════════════════════════════════')
+    console.log('📝 📄 BACKGROUND TEXT-ONLY ALT TEXT REQUEST')
+    console.log('📝 ════════════════════════════════════════════════════════════════')
+    console.log('📝 🔗 Image URL:', message.imageSrc)
+    console.log('📝 📝 Context length:', message.context?.length || 0)
+
+    if (!message.imageSrc) {
+      sendErrorResponse(sendResponse, 'MISSING_IMAGE_SRC', 'No image source provided')
+      return
+    }
+
+    // Create text-only prompt with available context
+    const promptText = `You are an expert at writing concise, meaningful alt text for images.
+Describe this image in a way that's helpful for screen reader users.
+Focus on the main subject and any text content.
+Keep descriptions under 125 characters.
+
+${message.context ? `Context: ${message.context}` : ''}
+Image source: ${message.imageSrc}
+Filename: ${message.imageSrc.split('/').pop() || 'unknown'}
+
+Generate appropriate alt text:`
+
+    // Generate text-only response using AI service
+    const responseText = await aiService.generateText(promptText)
+
+    const processingTime = performance.now() - performance.now()
+    console.log('📝 ✅ ════════════════════════════════════════════════════════════════')
+    console.log('📝 ✅ TEXT-ONLY ALT TEXT GENERATION COMPLETED')
+    console.log('📝 ✅ ════════════════════════════════════════════════════════════════')
+    console.log('📝 📏 Response length:', responseText.length, 'characters')
+    console.log('📝 ⏱️  Processing time:', processingTime.toFixed(2), 'ms')
+
+    // Send response back to content script
+    sendResponse({
+      type: 'ALT_TEXT_RESPONSE',
+      requestId: message.requestId,
+      success: true,
+      text: responseText,
+      usedImage: false,
+      timestamp: Date.now()
+    })
+
+  } catch (error) {
+    const processingTime = performance.now() - performance.now()
+
+    console.error('📝 ❌ ════════════════════════════════════════════════════════════════')
+    console.error('📝 ❌ TEXT-ONLY ALT TEXT REQUEST FAILED')
+    console.error('📝 ❌ ════════════════════════════════════════════════════════════════')
+    console.error('📝 💥 Error details:', error)
+    console.error('📝 ⏱️  Failed after:', processingTime.toFixed(2), 'ms')
+
+    sendResponse({
+      type: 'ALT_TEXT_RESPONSE',
+      requestId: message.requestId,
+      success: false,
+      error: error instanceof Error ? error.message : 'Unknown text-only alt text error',
+      timestamp: Date.now()
+    })
+  }
+}
+
+// Handle cache operation messages from content scripts
+async function handleCacheOperation(
+  message: ExtensionMessage,
+  _sender: chrome.runtime.MessageSender,
+  sendResponse: (response: any) => void
+): Promise<void> {
+  try {
+    // Check if cache server is initialized
+    if (!persistentCacheServer) {
+      sendErrorResponse(sendResponse, 'CACHE_SERVER_NOT_INITIALIZED', 'Persistent cache server is not initialized')
+      return
+    }
+
+    // Validate message structure
+    if (!message || typeof message !== 'object') {
+      sendErrorResponse(sendResponse, 'INVALID_MESSAGE', 'Invalid cache operation message')
+      return
+    }
+
+    const { action, data } = message as { action?: string; data?: any }
+
+    if (!action || !data) {
+      sendErrorResponse(sendResponse, 'MISSING_FIELDS', 'Missing action or data in cache operation message')
+      return
+    }
+
+    if (!data.url) {
+      sendErrorResponse(sendResponse, 'MISSING_URL', 'Missing URL in cache operation data')
+      return
+    }
+
+    console.log('💾 ════════════════════════════════════════════════════════════════')
+    console.log('💾 CACHE OPERATION REQUEST')
+    console.log('💾 ════════════════════════════════════════════════════════════════')
+    console.log('💾 🎯 Action:', action)
+    console.log('💾 🌐 URL:', data.url)
+
+    // Route to appropriate handler based on action
+    switch (action) {
+      case 'GET':
+        await handleCacheGet(data, sendResponse)
+        break
+
+      case 'SET':
+        await handleCacheSet(data, sendResponse)
+        break
+
+      case 'CLEAR':
+        await handleCacheClear(data, sendResponse)
+        break
+
+      case 'CLEANUP':
+        await handleCacheCleanup(data, sendResponse)
+        break
+
+      case 'STATS':
+        await handleCacheStats(data, sendResponse)
+        break
+
+      default:
+        sendErrorResponse(sendResponse, 'UNKNOWN_ACTION', `Unknown cache action: ${action}`)
+    }
+
+  } catch (error) {
+    console.error('💥 ════════════════════════════════════════════════════════════════')
+    console.error('💥 CRITICAL ERROR IN CACHE OPERATION HANDLER')
+    console.error('💥 ════════════════════════════════════════════════════════════════')
+    console.error('💥 Error details:', error)
+    sendErrorResponse(sendResponse, 'CACHE_OPERATION_ERROR', (error as Error).message)
+  }
+}
+
+// Handle cache GET operation
+async function handleCacheGet(data: { url: string; key: string }, sendResponse: (response: any) => void): Promise<void> {
+  try {
+    if (!data.key) {
+      sendErrorResponse(sendResponse, 'MISSING_KEY', 'Missing key for GET operation')
+      return
+    }
+
+    const result = await persistentCacheServer!.handleGet(data.url, data.key)
+
+    const response = {
+      success: true,
+      data: result,
+      timestamp: Date.now()
+    }
+    sendResponse(response)
+    console.log('💾 ✅ GET operation successful')
+  } catch (error) {
+    console.error('💾 ❌ GET operation failed:', error)
+    sendErrorResponse(sendResponse, 'CACHE_GET_ERROR', (error as Error).message)
+  }
+}
+
+// Handle cache SET operation
+async function handleCacheSet(data: { url: string; key: string; entry: any; analyzerType?: string }, sendResponse: (response: any) => void): Promise<void> {
+  try {
+    if (!data.key) {
+      sendErrorResponse(sendResponse, 'MISSING_KEY', 'Missing key for SET operation')
+      return
+    }
+
+    if (!data.entry) {
+      sendErrorResponse(sendResponse, 'MISSING_ENTRY', 'Missing entry data for SET operation')
+      return
+    }
+
+    if (!data.analyzerType) {
+      sendErrorResponse(sendResponse, 'MISSING_ANALYZER_TYPE', 'Missing analyzerType for SET operation')
+      return
+    }
+
+    await persistentCacheServer!.handleSet(data.url, data.key, data.entry, data.analyzerType)
+
+    const response = {
+      success: true,
+      timestamp: Date.now()
+    }
+    sendResponse(response)
+    console.log('💾 ✅ SET operation successful')
+  } catch (error) {
+    console.error('💾 ❌ SET operation failed:', error)
+    sendErrorResponse(sendResponse, 'CACHE_SET_ERROR', (error as Error).message)
+  }
+}
+
+// Handle cache CLEAR operation
+async function handleCacheClear(data: { url: string }, sendResponse: (response: any) => void): Promise<void> {
+  try {
+    await persistentCacheServer!.handleClear(data.url)
+
+    const response = {
+      success: true,
+      timestamp: Date.now()
+    }
+    sendResponse(response)
+    console.log('💾 ✅ CLEAR operation successful')
+  } catch (error) {
+    console.error('💾 ❌ CLEAR operation failed:', error)
+    sendErrorResponse(sendResponse, 'CACHE_CLEAR_ERROR', (error as Error).message)
+  }
+}
+
+// Handle cache CLEANUP operation
+async function handleCacheCleanup(data: { url?: string }, sendResponse: (response: any) => void): Promise<void> {
+  try {
+    await persistentCacheServer!.handleCleanup(data.url)
+
+    const response = {
+      success: true,
+      timestamp: Date.now()
+    }
+    sendResponse(response)
+    console.log('💾 ✅ CLEANUP operation successful')
+  } catch (error) {
+    console.error('💾 ❌ CLEANUP operation failed:', error)
+    sendErrorResponse(sendResponse, 'CACHE_CLEANUP_ERROR', (error as Error).message)
+  }
+}
+
+// Handle cache STATS operation
+async function handleCacheStats(data: { url?: string }, sendResponse: (response: any) => void): Promise<void> {
+  try {
+    const stats = await persistentCacheServer!.getStats(data.url)
+
+    const response = {
+      success: true,
+      data: stats,
+      timestamp: Date.now()
+    }
+    sendResponse(response)
+    console.log('💾 ✅ STATS operation successful')
+  } catch (error) {
+    console.error('💾 ❌ STATS operation failed:', error)
+    sendErrorResponse(sendResponse, 'CACHE_STATS_ERROR', (error as Error).message)
   }
 }
 
@@ -712,7 +1053,6 @@ function sendErrorResponse(
   sendResponse(errorResponse)
 }
 
-// Helper functions for domain settings management
 async function getDomainSettings(domain: string): Promise<{ enabled: boolean; lastModified: number }> {
   return new Promise((resolve) => {
     chrome.storage.local.get(['domainSettings'], (result) => {
@@ -760,277 +1100,7 @@ function sendSuccessResponse(sendResponse: (response: any) => void, data?: any):
   sendResponse(successResponse)
 }
 
-// ===== IMAGE FETCHING IMPLEMENTATION =====
-
-/**
- * Handle image fetch requests from content scripts
- * Provides secure, CORS-bypassing image fetching with comprehensive validation
- */
-async function handleImageFetch(
-  message: FetchImageRequest,
-  _sender: chrome.runtime.MessageSender,
-  sendResponse: (response: any) => void
-): Promise<void> {
-  const startTime = performance.now()
-
-  try {
-    console.log('🖼️ ════════════════════════════════════════════════════════════════')
-    console.log('🖼️ 📸 BACKGROUND IMAGE FETCH REQUEST')
-    console.log('🖼️ ════════════════════════════════════════════════════════════════')
-    console.log('🖼️ 🔗 Image URL:', message.imageUrl)
-    console.log('🖼️ 🆔 Request ID:', message.requestId || 'Not provided')
-    console.log('🖼️ ⚙️ Options:', message.options)
-    console.log('🖼️ ⏰ Request timestamp:', new Date().toISOString())
-
-    // Step 1: Validate the request
-    const validationResult = await validateImageRequest(message.imageUrl, message.options)
-    if (!validationResult.isValid) {
-      console.error('🖼️ ❌ IMAGE REQUEST VALIDATION FAILED')
-      console.error('🖼️ 🚫 Error:', validationResult.error)
-      sendErrorResponse(sendResponse, 'VALIDATION_ERROR', validationResult.error || 'Invalid image request')
-      return
-    }
-
-    console.log('🖼️ ✅ Image request validation passed')
-
-    // Step 2: Fetch the image with security measures
-    const fetchResult = await fetchImageSecurely(message.imageUrl, message.options)
-
-    console.log('🖼️ ✅ ════════════════════════════════════════════════════════════════')
-    console.log('🖼️ ✅ IMAGE FETCH COMPLETED SUCCESSFULLY')
-    console.log('🖼️ ✅ ════════════════════════════════════════════════════════════════')
-    console.log('🖼️ 📏 Content type:', fetchResult.contentType)
-    console.log('🖼️ 📊 Size:', fetchResult.size, 'bytes')
-    console.log('🖼️ ⏱️  Fetch time:', Math.round(performance.now() - startTime), 'ms')
-
-    // Step 3: Send success response
-    const response: FetchImageResponse = {
-      type: 'FETCH_IMAGE_RESPONSE',
-      requestId: message.requestId,
-      success: true,
-      blob: fetchResult.blob,
-      contentType: fetchResult.contentType,
-      size: fetchResult.size,
-      timestamp: Date.now()
-    }
-
-    sendResponse(response)
-    console.log('🖼️ 📤 Success response sent to content script')
-
-  } catch (error) {
-    console.error('🖼️ 💥 ════════════════════════════════════════════════════════════════')
-    console.error('🖼️ 💥 CRITICAL ERROR IN IMAGE FETCH HANDLER')
-    console.error('🖼️ 💥 ════════════════════════════════════════════════════════════════')
-    console.error('🖼️ 🔗 URL:', message.imageUrl)
-    console.error('🖼️ 💥 Error details:', error)
-    console.error('🖼️ ⏱️  Failed after:', Math.round(performance.now() - startTime), 'ms')
-
-    const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred'
-    sendErrorResponse(sendResponse, 'FETCH_ERROR', errorMessage)
-  }
-
-  console.log('🖼️ 🏁 ════════════════════════════════════════════════════════════════')
-}
-
-/**
- * Handle cache operation messages from content scripts
- * Routes cache operations to the persistent cache server
- */
-async function handleCacheOperation(
-  message: ExtensionMessage,
-  _sender: chrome.runtime.MessageSender,
-  sendResponse: (response: any) => void
-): Promise<void> {
-  try {
-    // Check if cache server is initialized
-    if (!persistentCacheServer) {
-      sendErrorResponse(sendResponse, 'CACHE_SERVER_NOT_INITIALIZED', 'Persistent cache server is not initialized')
-      return
-    }
-
-    // Validate message structure
-    if (!message || typeof message !== 'object') {
-      sendErrorResponse(sendResponse, 'INVALID_MESSAGE', 'Invalid cache operation message')
-      return
-    }
-
-    const { action, data } = message as { action?: string; data?: any }
-
-    if (!action || !data) {
-      sendErrorResponse(sendResponse, 'MISSING_FIELDS', 'Missing action or data in cache operation message')
-      return
-    }
-
-    if (!data.url) {
-      sendErrorResponse(sendResponse, 'MISSING_URL', 'Missing URL in cache operation data')
-      return
-    }
-
-    console.log('💾 ════════════════════════════════════════════════════════════════')
-    console.log('💾 CACHE OPERATION REQUEST')
-    console.log('💾 ════════════════════════════════════════════════════════════════')
-    console.log('💾 🎯 Action:', action)
-    console.log('💾 🌐 URL:', data.url)
-    console.log('💾 🔑 Key:', data.key || 'Not provided')
-    console.log('💾 📦 Data:', data.entry ? 'Present' : 'Not provided')
-
-    // Route to appropriate handler based on action
-    switch (action) {
-      case 'GET':
-        await handleCacheGet(data, sendResponse)
-        break
-
-      case 'SET':
-        await handleCacheSet(data, sendResponse)
-        break
-
-      case 'CLEAR':
-        await handleCacheClear(data, sendResponse)
-        break
-
-      case 'CLEANUP':
-        await handleCacheCleanup(data, sendResponse)
-        break
-
-      case 'STATS':
-        await handleCacheStats(data, sendResponse)
-        break
-
-      default:
-        sendErrorResponse(sendResponse, 'UNKNOWN_ACTION', `Unknown cache action: ${action}`)
-    }
-
-  } catch (error) {
-    console.error('💥 ════════════════════════════════════════════════════════════════')
-    console.error('💥 CRITICAL ERROR IN CACHE OPERATION HANDLER')
-    console.error('💥 ════════════════════════════════════════════════════════════════')
-    console.error('💥 Error details:', error)
-    sendErrorResponse(sendResponse, 'CACHE_OPERATION_ERROR', (error as Error).message)
-  }
-
-  console.log('💾 🏁 ════════════════════════════════════════════════════════════════')
-}
-
-/**
- * Handle cache GET operation
- */
-async function handleCacheGet(data: { url: string; key: string }, sendResponse: (response: any) => void): Promise<void> {
-  try {
-    if (!data.key) {
-      sendErrorResponse(sendResponse, 'MISSING_KEY', 'Missing key for GET operation')
-      return
-    }
-
-    const result = await persistentCacheServer!.handleGet(data.url, data.key)
-
-    const response = {
-      success: true,
-      data: result,
-      timestamp: Date.now()
-    }
-    sendResponse(response)
-    console.log('💾 ✅ GET operation successful')
-  } catch (error) {
-    console.error('💾 ❌ GET operation failed:', error)
-    sendErrorResponse(sendResponse, 'CACHE_GET_ERROR', (error as Error).message)
-  }
-}
-
-/**
- * Handle cache SET operation
- */
-async function handleCacheSet(data: { url: string; key: string; entry: any; analyzerType?: string }, sendResponse: (response: any) => void): Promise<void> {
-  try {
-    if (!data.key) {
-      sendErrorResponse(sendResponse, 'MISSING_KEY', 'Missing key for SET operation')
-      return
-    }
-
-    if (!data.entry) {
-      sendErrorResponse(sendResponse, 'MISSING_ENTRY', 'Missing entry data for SET operation')
-      return
-    }
-
-    if (!data.analyzerType) {
-      sendErrorResponse(sendResponse, 'MISSING_ANALYZER_TYPE', 'Missing analyzerType for SET operation')
-      return
-    }
-
-    await persistentCacheServer!.handleSet(data.url, data.key, data.entry, data.analyzerType)
-
-    const response = {
-      success: true,
-      timestamp: Date.now()
-    }
-    sendResponse(response)
-    console.log('💾 ✅ SET operation successful')
-  } catch (error) {
-    console.error('💾 ❌ SET operation failed:', error)
-    sendErrorResponse(sendResponse, 'CACHE_SET_ERROR', (error as Error).message)
-  }
-}
-
-/**
- * Handle cache CLEAR operation
- */
-async function handleCacheClear(data: { url: string }, sendResponse: (response: any) => void): Promise<void> {
-  try {
-    await persistentCacheServer!.handleClear(data.url)
-
-    const response = {
-      success: true,
-      timestamp: Date.now()
-    }
-    sendResponse(response)
-    console.log('💾 ✅ CLEAR operation successful')
-  } catch (error) {
-    console.error('💾 ❌ CLEAR operation failed:', error)
-    sendErrorResponse(sendResponse, 'CACHE_CLEAR_ERROR', (error as Error).message)
-  }
-}
-
-/**
- * Handle cache CLEANUP operation
- */
-async function handleCacheCleanup(data: { url?: string }, sendResponse: (response: any) => void): Promise<void> {
-  try {
-    await persistentCacheServer!.handleCleanup(data.url)
-
-    const response = {
-      success: true,
-      timestamp: Date.now()
-    }
-    sendResponse(response)
-    console.log('💾 ✅ CLEANUP operation successful')
-  } catch (error) {
-    console.error('💾 ❌ CLEANUP operation failed:', error)
-    sendErrorResponse(sendResponse, 'CACHE_CLEANUP_ERROR', (error as Error).message)
-  }
-}
-
-/**
- * Handle cache STATS operation
- */
-async function handleCacheStats(data: { url?: string }, sendResponse: (response: any) => void): Promise<void> {
-  try {
-    const stats = await persistentCacheServer!.getStats(data.url)
-
-    const response = {
-      success: true,
-      data: stats,
-      timestamp: Date.now()
-    }
-    sendResponse(response)
-    console.log('💾 ✅ STATS operation successful')
-  } catch (error) {
-    console.error('💾 ❌ STATS operation failed:', error)
-    sendErrorResponse(sendResponse, 'CACHE_STATS_ERROR', (error as Error).message)
-  }
-}
-
-/**
- * Validate image request for security and safety
- */
+// Validate image request for security and safety
 async function validateImageRequest(
   imageUrl: string,
   options?: ImageFetchOptions
@@ -1099,9 +1169,7 @@ async function validateImageRequest(
   }
 }
 
-/**
- * Fetch image securely with timeout, size limits, and content validation
- */
+// Fetch image securely with timeout, size limits, and content validation
 async function fetchImageSecurely(
   imageUrl: string,
   options?: ImageFetchOptions
@@ -1196,133 +1264,5 @@ async function fetchImageSecurely(
     }
 
     throw error
-  }
-}
-
-// ===== MULTIMODAL AI REQUEST HANDLERS =====
-
-/**
- * Handle multimodal AI requests (text + image) from content scripts
- */
-async function handleMultimodalRequest(
-  message: any,
-  _sender: chrome.runtime.MessageSender,
-  sendResponse: (response: any) => void
-): Promise<void> {
-  const startTime = performance.now()
-
-  try {
-    console.log('🖼️ ════════════════════════════════════════════════════════════════')
-    console.log('🖼️ 📸 BACKGROUND MULTIMODAL AI REQUEST')
-    console.log('🖼️ ════════════════════════════════════════════════════════════════')
-    console.log('🖼️ 📝 Prompt length:', message.prompt?.length || 0)
-    console.log('🖼️ 🖼️  Image blob size:', message.imageBlob?.size || 0, 'bytes')
-    console.log('🖼️ 🆔 Request ID:', message.requestId)
-
-    if (!message.prompt) {
-      sendErrorResponse(sendResponse, 'MISSING_PROMPT', 'No prompt provided for multimodal request')
-      return
-    }
-
-    if (!message.imageBlob) {
-      sendErrorResponse(sendResponse, 'MISSING_IMAGE', 'No image blob provided for multimodal request')
-      return
-    }
-
-    // Generate multimodal response using AI service
-    const responseText = await aiService.generateTextMultimodal(message.prompt, [message.imageBlob])
-
-    const processingTime = performance.now() - startTime
-    console.log('🖼️ ✅ ════════════════════════════════════════════════════════════════')
-    console.log('🖼️ ✅ MULTIMODAL REQUEST COMPLETED')
-    console.log('🖼️ ✅ ════════════════════════════════════════════════════════════════')
-    console.log('🖼️ 📏 Response length:', responseText.length, 'characters')
-    console.log('🖼️ ⏱️  Processing time:', processingTime.toFixed(2), 'ms')
-
-    // Send response back to content script
-    sendResponse({
-      type: 'MULTIMODAL_RESPONSE',
-      requestId: message.requestId,
-      success: true,
-      text: responseText,
-      timestamp: Date.now()
-    })
-
-  } catch (error) {
-    const processingTime = performance.now() - startTime
-
-    console.error('🖼️ ❌ ════════════════════════════════════════════════════════════════')
-    console.error('🖼️ ❌ MULTIMODAL REQUEST FAILED')
-    console.error('🖼️ ❌ ════════════════════════════════════════════════════════════════')
-    console.error('🖼️ 💥 Error details:', error)
-    console.error('🖼️ ⏱️  Failed after:', processingTime.toFixed(2), 'ms')
-
-    sendResponse({
-      type: 'MULTIMODAL_RESPONSE',
-      requestId: message.requestId,
-      success: false,
-      error: error instanceof Error ? error.message : 'Unknown multimodal error',
-      timestamp: Date.now()
-    })
-  }
-}
-
-/**
- * Handle text-only AI requests from content scripts
- */
-async function handleTextOnlyRequest(
-  message: any,
-  _sender: chrome.runtime.MessageSender,
-  sendResponse: (response: any) => void
-): Promise<void> {
-  const startTime = performance.now()
-
-  try {
-    console.log('📝 ════════════════════════════════════════════════════════════════')
-    console.log('📝 📄 BACKGROUND TEXT-ONLY AI REQUEST')
-    console.log('📝 ════════════════════════════════════════════════════════════════')
-    console.log('📝 📏 Prompt length:', message.prompt?.length || 0)
-    console.log('📝 🆔 Request ID:', message.requestId)
-
-    if (!message.prompt) {
-      sendErrorResponse(sendResponse, 'MISSING_PROMPT', 'No prompt provided for text-only request')
-      return
-    }
-
-    // Generate text-only response using AI service
-    const responseText = await aiService.generateText(message.prompt)
-
-    const processingTime = performance.now() - startTime
-    console.log('📝 ✅ ════════════════════════════════════════════════════════════════')
-    console.log('📝 ✅ TEXT-ONLY REQUEST COMPLETED')
-    console.log('📝 ✅ ════════════════════════════════════════════════════════════════')
-    console.log('📝 📏 Response length:', responseText.length, 'characters')
-    console.log('📝 ⏱️  Processing time:', processingTime.toFixed(2), 'ms')
-
-    // Send response back to content script
-    sendResponse({
-      type: 'TEXT_ONLY_RESPONSE',
-      requestId: message.requestId,
-      success: true,
-      text: responseText,
-      timestamp: Date.now()
-    })
-
-  } catch (error) {
-    const processingTime = performance.now() - startTime
-
-    console.error('📝 ❌ ════════════════════════════════════════════════════════════════')
-    console.error('📝 ❌ TEXT-ONLY REQUEST FAILED')
-    console.error('📝 ❌ ════════════════════════════════════════════════════════════════')
-    console.error('📝 💥 Error details:', error)
-    console.error('📝 ⏱️  Failed after:', processingTime.toFixed(2), 'ms')
-
-    sendResponse({
-      type: 'TEXT_ONLY_RESPONSE',
-      requestId: message.requestId,
-      success: false,
-      error: error instanceof Error ? error.message : 'Unknown text-only error',
-      timestamp: Date.now()
-    })
   }
 }

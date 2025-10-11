@@ -10,7 +10,6 @@ import type {
 import { MemoryManager, ErrorHandler, Logger, MetricsCollector } from '../infrastructure'
 import { ImageAwareCacheAdapter } from '../cache'
 import { ContextExtractor, BatchProcessor, ImageFetcher } from '../processing'
-import { AIService } from '../ai'
 
 // Default enhanced configuration for alt text generation
 const DEFAULT_ENHANCED_OPTIONS: EnhancedAltTextGenerationOptions = {
@@ -64,7 +63,6 @@ export class ImageAltTextGenerator {
   private contextExtractor: ContextExtractor
   private batchProcessor: BatchProcessor
   private imageFetcher: ImageFetcher
-  private aiService: AIService
 
   constructor(options: Partial<EnhancedAltTextGenerationOptions> = {}) {
     this.enhancedOptions = { ...DEFAULT_ENHANCED_OPTIONS, ...options }
@@ -82,7 +80,6 @@ export class ImageAltTextGenerator {
     this.contextExtractor = new ContextExtractor(this.enhancedOptions)
     this.batchProcessor = new BatchProcessor(this.enhancedOptions)
     this.imageFetcher = new ImageFetcher(this.memoryManager)
-    this.aiService = new AIService()
 
     // Initialize observer for visibility tracking
     this.observer = this.batchProcessor.setupIntersectionObserver()
@@ -98,92 +95,37 @@ export class ImageAltTextGenerator {
   }
 
   /**
-   * Process a single image for alt text generation with advanced multimodal capabilities.
+   * Process a single image for alt text generation using clean approach.
    */
   async processSingleImagePublic(request: ImageAnalysisRequest): Promise<AltTextResult | null> {
     const startTime = performance.now()
 
     try {
-      // Check cache first with enhanced image-aware caching
-      const imageBlobForCache = await this.imageFetcher.requestImageFromBackground(request.imageSrc) || undefined
-      const hasImage = !!imageBlobForCache
-      const cacheKey = this.imageFetcher.generateEnhancedCacheKey(request.imageSrc, request.surroundingContext, hasImage)
-      const cached = await this.cache.get(cacheKey.imageSrc, cacheKey.context, imageBlobForCache)
+      console.log('🚀 Processing single image:', request.imageSrc)
 
-      if (cached) {
-        console.log('🗄️ Using cached alt text for image:', request.imageSrc, `(hasImage: ${hasImage})`)
-        this.logger.debug('Cache hit', { imageSrc: request.imageSrc, mode: cached.processingMode })
-
-        // Record metrics
-        this.metricsCollector.recordProcessing({
-          imageSrc: request.imageSrc,
-          processingMode: cached.processingMode,
-          processingTime: 0, // Cache hits have no processing time
-          cacheUsed: true,
-          confidence: cached.confidence,
-          imageSize: cached.imageSize,
-          timestamp: Date.now()
-        })
-
-        const result: AltTextResult = {
-          element: request.imageElement,
-          generatedAlt: cached.altText,
-          confidence: cached.confidence,
-          processingTime: performance.now() - startTime
-        }
-
-        // Apply the cached alt text to the DOM
-        this.imageFetcher.applyAltTextToElement(request.imageElement, cached.altText)
-        return result
-      }
-
-      // Generate alt text (multimodal if image available, text-only if not)
-      const generatedAlt = await this.aiService.generateAltTextWithAI(request, imageBlobForCache || undefined)
+      // Generate alt text using clean approach (handles all fallback logic internally)
+      const generatedAlt = await this.imageFetcher.requestAltTextGeneration(request.imageSrc, request.surroundingContext)
 
       if (!generatedAlt) {
         throw new Error('No alt text generated')
       }
 
-      // Record metrics
-      const baseConfidence = this.imageFetcher.calculateConfidence(generatedAlt, request.surroundingContext)
-      const confidence = imageBlobForCache ? Math.min(baseConfidence + 0.2, 1.0) : baseConfidence
+      // Calculate confidence based on generation method used
+      // For now, use a simple heuristic - can be enhanced with actual AI confidence scores
+      const confidence = 0.8 // Base confidence for generated alt text
       const processingTime = performance.now() - startTime
 
-      // Determine processing mode
-      const processingMode = imageBlobForCache ? 'multimodal' : 'text-only'
+      console.log('✅ Alt text generated successfully:', generatedAlt)
 
-      this.metricsCollector.recordProcessing({
-        imageSrc: request.imageSrc,
-        processingMode,
-        processingTime,
-        cacheUsed: false,
-        confidence,
-        imageSize: imageBlobForCache?.size,
-        timestamp: Date.now()
-      })
+      // Apply alt text to DOM
+      this.imageFetcher.applyAltTextToElement(request.imageElement, generatedAlt)
 
-      const result: AltTextResult = {
+      return {
         element: request.imageElement,
         generatedAlt,
         confidence,
         processingTime
       }
-
-      // Cache the result with enhanced image-aware key
-      await this.cache.set(cacheKey.imageSrc, cacheKey.context, {
-        altText: generatedAlt,
-        confidence,
-        context: cacheKey.context,
-        imageSrc: cacheKey.imageSrc,
-        processingMode,
-        processingTime,
-        domain: window.location.hostname
-      }, imageBlobForCache || undefined)
-
-      // Apply alt text to DOM
-      this.imageFetcher.applyAltTextToElement(request.imageElement, generatedAlt)
-
-      return result
 
     } catch (error) {
       console.error('Failed to process image:', error)
@@ -331,99 +273,40 @@ export class ImageAltTextGenerator {
   }
 
   /**
-   * Process a single image using extracted modules
+   * Process a single image using extracted modules (simplified version)
    */
   private async processSingleImage(request: ImageAnalysisRequest): Promise<AltTextResult | null> {
     const startTime = performance.now()
 
     try {
-      // Try to fetch image for multimodal processing and caching
-      const imageBlobForCache = await this.imageFetcher.requestImageFromBackground(request.imageSrc) || undefined
-      const hasImage = !!imageBlobForCache
-      const cacheKey = this.imageFetcher.generateEnhancedCacheKey(request.imageSrc, request.surroundingContext, hasImage)
-      const cached = await this.cache.get(cacheKey.imageSrc, cacheKey.context, imageBlobForCache)
+      console.log('🚀 Processing single image in batch:', request.imageSrc)
 
-      if (cached) {
-        console.log('🗄️ Using cached alt text for image:', request.imageSrc, `(hasImage: ${hasImage})`)
-        this.logger.debug('Cache hit', { imageSrc: request.imageSrc, mode: cached.processingMode })
-
-        // Record metrics
-        this.metricsCollector.recordProcessing({
-          imageSrc: request.imageSrc,
-          processingMode: cached.processingMode,
-          processingTime: 0, // Cache hits have no processing time
-          cacheUsed: true,
-          confidence: cached.confidence,
-          imageSize: cached.imageSize,
-          timestamp: Date.now()
-        })
-
-        const result: AltTextResult = {
-          element: request.imageElement,
-          generatedAlt: cached.altText,
-          confidence: cached.confidence,
-          processingTime: performance.now() - startTime
-        }
-
-        // Apply the cached alt text to the DOM
-        this.imageFetcher.applyAltTextToElement(request.imageElement, cached.altText)
-        return result
-      }
-
-      // Try to get actual image data for multimodal generation
-      const imageBlob = await this.imageFetcher.requestImageFromBackground(request.imageSrc)
-
-      // Generate alt text (multimodal if image available, text-only if not)
-      const generatedAlt = await this.aiService.generateAltTextWithAI(request, imageBlob || undefined)
+      // Use the same clean approach as the public method
+      const generatedAlt = await this.imageFetcher.requestAltTextGeneration(request.imageSrc, request.surroundingContext)
 
       if (!generatedAlt) {
         throw new Error('No alt text generated')
       }
 
-      // Record metrics
-      const baseConfidence = this.imageFetcher.calculateConfidence(generatedAlt, request.surroundingContext)
-      const confidence = imageBlob ? Math.min(baseConfidence + 0.2, 1.0) : baseConfidence
+      // Calculate confidence based on generation method used
+      const confidence = 0.8 // Base confidence for generated alt text
       const processingTime = performance.now() - startTime
 
-      // Determine processing mode
-      const processingMode = imageBlob ? 'multimodal' : 'text-only'
+      console.log('✅ Alt text generated successfully in batch:', generatedAlt)
 
-      this.metricsCollector.recordProcessing({
-        imageSrc: request.imageSrc,
-        processingMode,
-        processingTime,
-        cacheUsed: false,
-        confidence,
-        imageSize: imageBlob?.size,
-        timestamp: Date.now()
-      })
+      // Apply alt text to DOM
+      this.imageFetcher.applyAltTextToElement(request.imageElement, generatedAlt)
 
-      const result: AltTextResult = {
+      return {
         element: request.imageElement,
         generatedAlt,
         confidence,
         processingTime
       }
 
-      // Cache the result with enhanced image-aware key
-      await this.cache.set(cacheKey.imageSrc, cacheKey.context, {
-        altText: generatedAlt,
-        confidence,
-        context: cacheKey.context,
-        imageSrc: cacheKey.imageSrc,
-        processingMode,
-        processingTime,
-        domain: window.location.hostname
-      }, imageBlob || undefined)
-
-      // Apply alt text to DOM
-      this.imageFetcher.applyAltTextToElement(request.imageElement, generatedAlt)
-
-      return result
-
     } catch (error) {
-      console.error('Failed to process image:', error)
-      this.logger.error('Single image processing failed', error)
+      console.error('Failed to process image in batch:', error)
+      this.logger.error('Single image processing failed in batch', error)
 
       // Record error metrics
       this.metricsCollector.recordProcessing({

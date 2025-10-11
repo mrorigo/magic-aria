@@ -11,48 +11,132 @@ export class ImageFetcher {
   }
 
   /**
-   * Request image data from background script for multimodal processing with file:// URL handling.
+   * Request alt text generation from background script using clean approach:
+   * 1. Try to fetch image locally in content script
+   * 2. If successful, request multimodal generation from background
+   * 3. If local fetch fails, request text-only generation from background
    */
-  async requestImageFromBackground(imageSrc: string): Promise<Blob | null> {
+  async requestAltTextGeneration(imageSrc: string, context: string): Promise<string | null> {
     try {
-      console.log('🖼️  Requesting image data:', imageSrc.substring(0, 60) + '...')
+      console.log('🖼️  Starting alt text generation for:', imageSrc.substring(0, 60) + '...')
 
-      // Handle file:// URLs directly in content script to avoid background validation
-      if (imageSrc.startsWith('file://')) {
-        console.log('📁 File:// URL detected, fetching directly in content script')
-        return await this.fetchImageInContentScript(imageSrc)
-      }
+      // Step 1: Try to extract image blob locally in content script
+      console.log('📥 Attempting local image extraction in content script...')
+      const imageBlob = await this.fetchImageInContentScript(imageSrc)
 
-      // Try background script fetch first for HTTP/HTTPS URLs
-      try {
-        const fetchResponse = await chrome.runtime.sendMessage({
-          type: 'FETCH_IMAGE',
-          imageUrl: imageSrc,
-          requestId: `alt_text_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-          options: {
-            timeout: 10000, // 10 second timeout
-            maxSize: 10 * 1024 * 1024, // 10MB max
-            allowedContentTypes: ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp', 'image/svg+xml']
+      if (imageBlob) {
+        console.log('✅ Local image extraction successful, requesting multimodal generation')
+
+        // Step 2: Request multimodal generation from background (background will refetch image)
+        try {
+          const response = await this.requestAltTextWithImage(imageSrc, context)
+          if (response) {
+            console.log('✅ Multimodal alt text generation successful')
+            return response
           }
-        })
-
-        if (fetchResponse?.type === 'FETCH_IMAGE_RESPONSE' && fetchResponse.success && fetchResponse.blob) {
-          console.log('🖼️  Successfully received image blob from background:', fetchResponse.size, 'bytes')
-          return fetchResponse.blob
+        } catch (backgroundError) {
+          console.warn('⚠️  Multimodal generation failed:', backgroundError)
         }
-      } catch (backgroundError) {
-        console.warn('🖼️  Background script fetch failed, trying content script fallback:', backgroundError)
-
-        // Fallback: fetch directly in content script for same-origin URLs
-        return await this.fetchImageInContentScript(imageSrc)
+      } else {
+        console.log('❌ Local image extraction failed, using text-only generation')
       }
 
-      console.warn('🖼️  Failed to fetch image blob: No valid response')
+      // Step 3: Fallback to text-only generation
+      console.log('🔄 Attempting text-only alt text generation...')
+      try {
+        const fallbackResponse = await this.requestAltTextTextOnly(imageSrc, context)
+        if (fallbackResponse) {
+          console.log('✅ Text-only alt text generation successful')
+          return fallbackResponse
+        }
+      } catch (fallbackError) {
+        console.error('❌ Text-only generation also failed:', fallbackError)
+      }
+
+      console.warn('🖼️  All alt text generation methods failed')
       return null
     } catch (error) {
-      console.error('🖼️  Error requesting image:', error)
+      console.error('🖼️  Error in alt text generation:', error)
       return null
     }
+  }
+
+  /**
+   * Request alt text with image from background script (background will fetch image)
+   */
+  private async requestAltTextWithImage(imageSrc: string, context: string): Promise<string | null> {
+    return new Promise((resolve, reject) => {
+      const requestId = `alt_text_img_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
+
+      // Set up timeout
+      const timeout = setTimeout(() => {
+        reject(new Error('Alt text with image request timeout'))
+      }, 30000) // 30 second timeout
+
+      // Listen for response
+      const messageListener = (message: any) => {
+        if (message.type === 'ALT_TEXT_RESPONSE' && message.requestId === requestId) {
+          clearTimeout(timeout)
+          chrome.runtime.onMessage.removeListener(messageListener)
+
+          if (message.success && message.text) {
+            resolve(message.text)
+          } else {
+            reject(new Error(message.error || 'Alt text with image request failed'))
+          }
+        }
+      }
+
+      chrome.runtime.onMessage.addListener(messageListener)
+
+      // Send request to background script (it will fetch the image)
+      chrome.runtime.sendMessage({
+        type: 'GENERATE_ALT_TEXT_WITH_IMAGE',
+        requestId,
+        imageSrc,
+        context,
+        timestamp: Date.now()
+      }).catch(reject)
+    })
+  }
+
+  /**
+   * Request text-only alt text from background script
+   */
+  private async requestAltTextTextOnly(imageSrc: string, context: string): Promise<string | null> {
+    return new Promise((resolve, reject) => {
+      const requestId = `alt_text_txt_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
+
+      // Set up timeout
+      const timeout = setTimeout(() => {
+        reject(new Error('Text-only alt text request timeout'))
+      }, 15000) // 15 second timeout
+
+      // Listen for response
+      const messageListener = (message: any) => {
+        if (message.type === 'ALT_TEXT_RESPONSE' && message.requestId === requestId) {
+          clearTimeout(timeout)
+          chrome.runtime.onMessage.removeListener(messageListener)
+
+          if (message.success && message.text) {
+            resolve(message.text)
+          } else {
+            reject(new Error(message.error || 'Text-only alt text request failed'))
+          }
+        }
+      }
+
+      chrome.runtime.onMessage.addListener(messageListener)
+
+      // Send text-only request to background script
+      chrome.runtime.sendMessage({
+        type: 'GENERATE_ALT_TEXT_TEXT_ONLY',
+        requestId,
+        imageSrc,
+        context,
+        timestamp: Date.now()
+      }).catch(reject)
+    })
   }
 
   /**
@@ -80,6 +164,14 @@ export class ImageFetcher {
       }
 
       console.log(`📥 Successfully fetched image in content script: ${blob.size} bytes, ${contentType}`)
+      console.log('🔍 [DEBUG] Direct fetch blob validation:', {
+        type: typeof blob,
+        constructor: blob && 'constructor' in blob ? (blob as any).constructor?.name : 'unknown',
+        isBlob: blob instanceof Blob,
+        hasArrayBuffer: typeof blob?.arrayBuffer === 'function',
+        size: blob?.size,
+        blobType: blob?.type
+      })
 
       // Track blob for memory management
       if (this.memoryManager) {

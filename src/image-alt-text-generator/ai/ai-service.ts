@@ -5,39 +5,39 @@ import type { ImageAnalysisRequest } from '../types'
  */
 export class AIService {
   /**
-   * Generate alt text using AI with actual image data (enhanced mode)
-   */
-  async generateAltTextMultimodal(request: ImageAnalysisRequest, imageBlob: Blob): Promise<string> {
-    try {
-      console.log('🤖 Enhanced AI Alt Text Generation (with image data):')
-      console.log(`   🖼️  Image size: ${imageBlob.size} bytes`)
-      console.log(`   📋 Image type: ${imageBlob.type}`)
+    * Generate alt text using AI with actual image data (enhanced mode)
+    */
+   async generateAltTextMultimodal(request: ImageAnalysisRequest, imageBlob: Blob): Promise<string> {
+     try {
+       console.log('🤖 Enhanced AI Alt Text Generation (with image data):')
+       console.log(`   🖼️  Image size: ${imageBlob.size} bytes`)
+       console.log(`   📋 Image type: ${imageBlob.type}`)
 
-      // Enhanced prompt that acknowledges image availability
-      const promptText = `You are an expert at writing concise, meaningful alt text for images.
+       // Enhanced prompt that includes image source for background script fetching
+       const promptText = `You are an expert at writing concise, meaningful alt text for images.
 Describe this image in a way that's helpful for screen reader users.
 Focus on the main subject and any text content.
 Keep descriptions under 125 characters.
 
-Image context from page: ${request.surroundingContext || 'No context available'}
-Image source: ${request.imageSrc}
-Image data: Available for analysis (${imageBlob.size} bytes)
+ Image context from page: ${request.surroundingContext || 'No context available'}
+ Image source: ${request.imageSrc}
 
-Generate appropriate alt text:`
+ Generate appropriate alt text:`
 
-      // Send multimodal request to background script since Prompt API is only available there
-      const generatedText = await this.sendMultimodalRequest(promptText, imageBlob)
-      console.log(`   ✅ Enhanced response: "${generatedText.substring(0, 100)}${generatedText.length > 100 ? '...' : ''}"`)
+       // Send request to background script (it will fetch image if needed)
+       console.log('🖼️  Sending alt text with image request to background script')
+       const generatedText = await this.sendAltTextWithImageRequest(promptText, request.imageSrc, request.surroundingContext)
 
-      return generatedText
+       console.log(`   ✅ Enhanced response: "${generatedText.substring(0, 100)}${generatedText.length > 100 ? '...' : ''}"`)
+       return generatedText
 
-    } catch (error) {
-      console.error('❌ Enhanced generation failed, falling back to text-only:', error)
+     } catch (error) {
+       console.error('❌ Enhanced generation failed, falling back to text-only:', error)
 
-      // Fallback to text-only generation if enhanced mode fails
-      return await this.generateAltTextTextOnly(request)
-    }
-  }
+       // Fallback to text-only generation if enhanced mode fails
+       return await this.generateAltTextTextOnly(request)
+     }
+   }
 
   /**
    * Generate alt text using text-based AI generation
@@ -63,8 +63,8 @@ Generate appropriate alt text:`
     console.log(`   📏 Prompt size: ${promptSize.characters} chars, ~${promptSize.tokens} tokens`)
     console.log(`   🖼️  Image context: ${imageDescription.substring(0, 80)}${imageDescription.length > 80 ? '...' : ''}`)
 
-    console.log('📝 Sending text-only request to background script')
-    const response = await this.sendTextOnlyRequest(promptText)
+    console.log('📝 Sending text-only alt text request to background script')
+    const response = await this.sendAltTextTextOnlyRequest(promptText, request.imageSrc, request.surroundingContext)
 
     console.log(`   ✅ Text-only response: "${response.substring(0, 100)}${response.length > 100 ? '...' : ''}"`)
 
@@ -135,82 +135,83 @@ Generate appropriate alt text:`
     }
   }
 
-  /**
-   * Send multimodal request to background script
-   */
-  private async sendMultimodalRequest(promptText: string, imageBlob: Blob): Promise<string> {
-    return new Promise((resolve, reject) => {
-      const requestId = `multimodal_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
+ /**
+  * Send alt text with image request to background script
+  */
+ private async sendAltTextWithImageRequest(_promptText: string, imageSrc: string, context: string): Promise<string> {
+   return new Promise((resolve, reject) => {
+     const requestId = `alt_text_img_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
 
-      // Set up timeout
-      const timeout = setTimeout(() => {
-        reject(new Error('Multimodal request timeout'))
-      }, 30000) // 30 second timeout
+     // Set up timeout
+     const timeout = setTimeout(() => {
+       reject(new Error('Alt text with image request timeout'))
+     }, 30000) // 30 second timeout
 
-      // Listen for response
-      const messageListener = (message: any) => {
-        if (message.type === 'MULTIMODAL_RESPONSE' && message.requestId === requestId) {
-          clearTimeout(timeout)
-          chrome.runtime.onMessage.removeListener(messageListener)
+     // Listen for response
+     const messageListener = (message: any) => {
+       if (message.type === 'ALT_TEXT_RESPONSE' && message.requestId === requestId) {
+         clearTimeout(timeout)
+         chrome.runtime.onMessage.removeListener(messageListener)
 
-          if (message.success && message.text) {
-            resolve(message.text)
-          } else {
-            reject(new Error(message.error || 'Multimodal request failed'))
-          }
-        }
-      }
+         if (message.success && message.text) {
+           resolve(message.text)
+         } else {
+           reject(new Error(message.error || 'Alt text with image request failed'))
+         }
+       }
+     }
 
-      chrome.runtime.onMessage.addListener(messageListener)
+     chrome.runtime.onMessage.addListener(messageListener)
 
-      // Send multimodal request to background script
-      chrome.runtime.sendMessage({
-        type: 'MULTIMODAL_REQUEST',
-        requestId,
-        prompt: promptText,
-        imageBlob,
-        timestamp: Date.now()
-      }).catch(reject)
-    })
-  }
+     // Send request to background script (it will fetch the image and generate prompt)
+     chrome.runtime.sendMessage({
+       type: 'GENERATE_ALT_TEXT_WITH_IMAGE',
+       requestId,
+       imageSrc,
+       context,
+       timestamp: Date.now()
+     }).catch(reject)
+   })
+ }
 
-  /**
-   * Send text-only request to background script
-   */
-  private async sendTextOnlyRequest(promptText: string): Promise<string> {
-    return new Promise((resolve, reject) => {
-      const requestId = `textonly_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
+ /**
+  * Send text-only alt text request to background script
+  */
+ private async sendAltTextTextOnlyRequest(_promptText: string, imageSrc: string, context: string): Promise<string> {
+   return new Promise((resolve, reject) => {
+     const requestId = `alt_text_txt_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
 
-      // Set up timeout
-      const timeout = setTimeout(() => {
-        reject(new Error('Text-only request timeout'))
-      }, 15000) // 15 second timeout
+     // Set up timeout
+     const timeout = setTimeout(() => {
+       reject(new Error('Text-only alt text request timeout'))
+     }, 15000) // 15 second timeout
 
-      // Listen for response
-      const messageListener = (message: any) => {
-        if (message.type === 'TEXT_ONLY_RESPONSE' && message.requestId === requestId) {
-          clearTimeout(timeout)
-          chrome.runtime.onMessage.removeListener(messageListener)
+     // Listen for response
+     const messageListener = (message: any) => {
+       if (message.type === 'ALT_TEXT_RESPONSE' && message.requestId === requestId) {
+         clearTimeout(timeout)
+         chrome.runtime.onMessage.removeListener(messageListener)
 
-          if (message.success && message.text) {
-            resolve(message.text)
-          } else {
-            reject(new Error(message.error || 'Text-only request failed'))
-          }
-        }
-      }
+         if (message.success && message.text) {
+           resolve(message.text)
+         } else {
+           reject(new Error(message.error || 'Text-only alt text request failed'))
+         }
+       }
+     }
 
-      chrome.runtime.onMessage.addListener(messageListener)
+     chrome.runtime.onMessage.addListener(messageListener)
 
-      // Send text-only request to background script
-      chrome.runtime.sendMessage({
-        type: 'TEXT_ONLY_REQUEST',
-        requestId,
-        prompt: promptText,
-        timestamp: Date.now()
-      }).catch(reject)
-    })
-  }
+     // Send text-only request to background script
+     chrome.runtime.sendMessage({
+       type: 'GENERATE_ALT_TEXT_TEXT_ONLY',
+       requestId,
+       imageSrc,
+       context,
+       timestamp: Date.now()
+     }).catch(reject)
+   })
+ }
 
   /**
    * Calculate text size in characters and estimated tokens
