@@ -19,7 +19,7 @@ Describe this image in a way that's helpful for screen reader users.
 Focus on the main subject and any text content.
 Keep descriptions under 125 characters.
 
- Image context from page: ${request.surroundingContext || 'No context available'}
+ Image context from page: ${request.surroundingContext ?? 'No context available'}
  Image source: ${request.imageSrc}
 
  Generate appropriate alt text:`
@@ -122,11 +122,11 @@ Generate appropriate alt text:`
       if (error instanceof Error) {
         if (error.name === 'QuotaExceededError' || error.message.includes('quota')) {
           console.error('   🚫 Quota exceeded - rate limit or usage limit reached')
-        } else if (error.message.includes('network') || error.message.includes('fetch')) {
+        } else if (error.message.includes('network') ?? error.message.includes('fetch')) {
           console.error('   🌐 Network error - check internet connection')
         } else if (error.message.includes('timeout')) {
           console.error('   ⏰ Request timeout - model may be overloaded')
-        } else if (error.message.includes('model') || error.message.includes('unavailable')) {
+        } else if (error.message.includes('model') ?? error.message.includes('unavailable')) {
           console.error('   🤖 Model unavailable - check if Prompt API is supported')
         }
       }
@@ -156,7 +156,7 @@ Generate appropriate alt text:`
          if (message.success && message.text) {
            resolve(message.text)
          } else {
-           reject(new Error(message.error || 'Alt text with image request failed'))
+           reject(new Error(message.error ?? 'Alt text with image request failed'))
          }
        }
      }
@@ -195,7 +195,7 @@ Generate appropriate alt text:`
          if (message.success && message.text) {
            resolve(message.text)
          } else {
-           reject(new Error(message.error || 'Text-only alt text request failed'))
+           reject(new Error(message.error ?? 'Text-only alt text request failed'))
          }
        }
      }
@@ -231,7 +231,7 @@ Generate appropriate alt text:`
 
     // Use filename as a hint if available
     if (request.imageSrc) {
-      const filename = request.imageSrc.split('/').pop() || ''
+      const filename = request.imageSrc.split('/').pop() ?? ''
       const cleanFilename = filename.split('?')[0] // Remove query parameters
       if (cleanFilename && !cleanFilename.includes('.') === false) {
         const nameWithoutExt = cleanFilename.substring(0, cleanFilename.lastIndexOf('.'))
@@ -254,6 +254,6 @@ Generate appropriate alt text:`
       description += ` Classes: ${img.className}.`
     }
 
-    return description || 'Image with no additional context available'
+    return description ?? 'Image with no additional context available'
   }
 }

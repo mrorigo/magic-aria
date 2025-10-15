@@ -83,7 +83,10 @@ export class PersistentCacheAdapter<T extends BaseCacheEntry> {
 
     // Prevent duplicate concurrent operations for the same key
     if (this.operationPromises.has(cacheKey)) {
-      return this.operationPromises.get(cacheKey)!
+      const existingPromise = this.operationPromises.get(cacheKey)
+      if (existingPromise) {
+        return existingPromise
+      }
     }
 
     const operation = this.performGetOperation(key)
@@ -135,7 +138,10 @@ export class PersistentCacheAdapter<T extends BaseCacheEntry> {
 
     // Prevent duplicate concurrent operations for the same key
     if (this.operationPromises.has(cacheKey)) {
-      return this.operationPromises.get(cacheKey)!
+      const existingPromise = this.operationPromises.get(cacheKey)
+      if (existingPromise) {
+        return existingPromise
+      }
     }
 
     const operation = this.performSetOperation(key, entry)
@@ -390,20 +396,15 @@ export class PersistentCacheAdapter<T extends BaseCacheEntry> {
   }
 
   /**
-   * Delete specific entry by key (async)
+   * Delete specific entry by key
    */
-  async delete(key: string): Promise<boolean> {
-    let deleted = false
-
+  delete(key: string): boolean {
     // Clear from fallback cache immediately
     if (this.fallbackEnabled) {
-      deleted = this.fallbackCache.delete(key)
+      return this.fallbackCache.delete(key)
     }
 
-    // Note: PersistentCache doesn't have a delete method, entries will expire naturally
-    // We could implement soft deletion by setting a tombstone entry if needed
-
-    return deleted
+    return false
   }
 
   /**
@@ -416,13 +417,8 @@ export class PersistentCacheAdapter<T extends BaseCacheEntry> {
   /**
    * Get all cache keys (for debugging)
    */
-  async getKeys(): Promise<string[]> {
-    const fallbackKeys = this.fallbackEnabled ? this.fallbackCache.getKeys() : []
-
-    // Note: PersistentCache doesn't expose keys directly
-    // This is a limitation we could address in future versions
-
-    return fallbackKeys
+  getKeys(): string[] {
+    return this.fallbackEnabled ? this.fallbackCache.getKeys() : []
   }
 
   /**

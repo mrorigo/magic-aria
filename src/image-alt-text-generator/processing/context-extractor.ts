@@ -14,7 +14,7 @@ export class ContextExtractor {
    * Extract surrounding text context for better AI prompts
    */
   async extractSurroundingContext(imageElement: HTMLImageElement): Promise<string> {
-    const radius = this.options.contextRadius || 100
+    const radius = this.options.contextRadius ?? 100
 
     // Get the image's position in the document
     const treeWalker = document.createTreeWalker(
@@ -89,7 +89,7 @@ export class ContextExtractor {
       const imageRect = imageElement.getBoundingClientRect()
 
       if (Math.abs(landmarkRect.top - imageRect.top) < 400) {
-        const role = landmark.getAttribute('role') || landmark.tagName.toLowerCase()
+        const role = landmark.getAttribute('role') ?? landmark.tagName.toLowerCase()
         nearby.push(`landmark: ${role}`)
       }
     }
@@ -105,13 +105,13 @@ export class ContextExtractor {
 
     for (const img of images) {
       const context = await this.extractSurroundingContext(img)
-      const imageSrc = img.src || img.getAttribute('data-src') || ''
+      const imageSrc = img.src ?? img.getAttribute('data-src') ?? ''
 
       requests.push({
         imageElement: img,
         surroundingContext: context,
         imageSrc,
-        currentAlt: img.getAttribute('alt') || undefined
+        currentAlt: img.getAttribute('alt') ?? undefined
       })
     }
 

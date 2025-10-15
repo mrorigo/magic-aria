@@ -23,8 +23,8 @@ export class DOMAnalyzer {
   private observer?: IntersectionObserver
   private scanQueue: Element[] = []
   private isScanning = false
-  private colorContrastAnalyzer?: any
-  private skipLinkGenerator?: any
+  private colorContrastAnalyzer?: { analyzeContrastRatios: () => any[]; generateContrastRemediations: (issues: any[]) => Promise<any[]>; getStats: () => any }
+  private skipLinkGenerator?: { detectMissingSkipLinks: () => Promise<any[]>; generateSkipLinkStructure: () => Promise<any[]>; ensureFocusManagement: () => Promise<any>; getStats: () => any }
 
   constructor() {
     // Only setup IntersectionObserver if available (not in test environments)
@@ -50,16 +50,18 @@ export class DOMAnalyzer {
 
       switch (scanType) {
         case 'full':
-          allIssues.push(...await this.scanAllElements())
+          // Use async version for full scan with AI remediation
+          const fullScanIssues = await this.scanAllElementsAsync()
+          allIssues.push(...fullScanIssues)
           break
         case 'images':
-          allIssues.push(...await this.scanImages())
+          allIssues.push(...this.scanImages())
           break
         case 'forms':
-          allIssues.push(...await this.scanForms())
+          allIssues.push(...this.scanForms())
           break
         case 'links':
-          allIssues.push(...await this.scanLinks())
+          allIssues.push(...this.scanLinks())
           break
         case 'headings':
           console.log('🔍 SCAN_HEADINGS: Starting heading-specific scan')
@@ -104,7 +106,7 @@ export class DOMAnalyzer {
   /**
    * Scan all elements on the page for accessibility issues
    */
-  private async scanAllElements(): Promise<AccessibilityIssue[]> {
+  private scanAllElements(): AccessibilityIssue[] {
     const allElements = document.querySelectorAll('*')
     const issues: AccessibilityIssue[] = []
 
@@ -115,6 +117,15 @@ export class DOMAnalyzer {
         issues.push(...elementIssues)
       }
     })
+
+    return issues
+  }
+
+  /**
+   * Scan all elements on the page for accessibility issues (async version for full scan)
+   */
+  private async scanAllElementsAsync(): Promise<AccessibilityIssue[]> {
+    const issues = this.scanAllElements()
 
     // Add advanced heading structure analysis and AI-powered remediation to full scans
     try {
@@ -129,7 +140,7 @@ export class DOMAnalyzer {
           element: 'heading',
           description: issue.description,
           suggestion: issue.suggestion,
-          location: `H${issue.affectedElement || 'unknown'}`,
+          location: `H${issue.affectedElement ?? 'unknown'}`,
           xpath: issue.xpath,
           domPath: issue.xpath
         })
@@ -170,13 +181,13 @@ export class DOMAnalyzer {
       // Add color contrast analysis to full scans
       try {
         console.log('🔍 FULL_SCAN: Including color contrast analysis in full scan')
-        const contrastIssues = await this.colorContrastAnalyzer.analyzeContrastRatios()
+        const contrastIssues = await this.colorContrastAnalyzer?.analyzeContrastRatios() ?? []
 
         // Convert contrast issues to accessibility issues
-        const convertedContrastIssues = contrastIssues.map((issue: any) => ({
+        const convertedContrastIssues: AccessibilityIssue[] = contrastIssues.map((issue: any) => ({
           type: 'color-contrast',
-          severity: issue.contrastRatio < 3 ? 'high' : issue.contrastRatio < 4.5 ? 'medium' : 'low',
-          element: issue.element?.tagName?.toLowerCase() || 'unknown',
+          severity: (issue.contrastRatio < 3 ? 'high' : issue.contrastRatio < 4.5 ? 'medium' : 'low') as 'high' | 'medium' | 'low',
+          element: issue.element?.tagName?.toLowerCase() ?? 'unknown',
           description: `Contrast ratio ${issue.contrastRatio.toFixed(2)}:1 is below WCAG ${issue.wcagLevel} requirement of ${issue.requiredRatio}:1`,
           suggestion: issue.suggestion,
           location: this.getElementLocation(issue.element),
@@ -194,15 +205,15 @@ export class DOMAnalyzer {
       // Add skip link analysis to full scans
       try {
         console.log('🔍 FULL_SCAN: Including skip link analysis in full scan')
-        const skipLinkOpportunities = await this.skipLinkGenerator.detectMissingSkipLinks()
+        const skipLinkOpportunities = await this.skipLinkGenerator?.detectMissingSkipLinks() ?? []
 
         // Convert skip link opportunities to accessibility issues
-        const convertedSkipLinkIssues = skipLinkOpportunities.map((opportunity: SkipLinkOpportunity) => ({
+        const convertedSkipLinkIssues: AccessibilityIssue[] = skipLinkOpportunities.map((opportunity: SkipLinkOpportunity) => ({
           type: 'missing-skip-link',
-          severity: opportunity.priority === 'high' ? 'high' : opportunity.priority === 'medium' ? 'medium' : 'low',
+          severity: (opportunity.priority === 'high' ? 'high' : opportunity.priority === 'medium' ? 'medium' : 'low') as 'high' | 'medium' | 'low',
           element: opportunity.targetArea,
           description: `Missing skip link for ${opportunity.targetArea} content area`,
-          suggestion: `Add skip link: "${opportunity.suggestedText}" linking to #${opportunity.targetElement.id || 'target-id'}`,
+          suggestion: `Add skip link: "${opportunity.suggestedText}" linking to #${opportunity.targetElement.id ?? 'target-id'}`,
           location: this.getElementLocation(opportunity.targetElement as HTMLElement),
           xpath: this.getElementXPath(opportunity.targetElement as HTMLElement),
           domPath: this.getElementDomPath(opportunity.targetElement as HTMLElement)
@@ -228,10 +239,9 @@ export class DOMAnalyzer {
           remediationResults.forEach((result, index) => {
             if (result.success) {
               // Use stored metadata instead of element reference
-              const elementInfo = typeof result.oldElement === 'object' && result.oldElement?.tagName
-                ? result.oldElement.tagName
-                : result.newElement?.tagName || 'Unknown'
-              console.log(`   ✅ ${index + 1}. ${result.action}: ${elementInfo} -> H${result.suggestedLevel || 'N/A'}`)
+              const resultWithElements = result as any
+              const elementInfo = resultWithElements?.oldElement?.tagName ?? resultWithElements?.newElement?.tagName ?? 'Unknown'
+              console.log(`   ✅ ${index + 1}. ${result.action}: ${elementInfo} -> H${result.suggestedLevel ?? 'N/A'}`)
             } else {
               console.log(`   ❌ ${index + 1}. Failed: ${result.error}`)
             }
@@ -270,14 +280,14 @@ export class DOMAnalyzer {
   /**
    * Scan images for accessibility issues
    */
-  private async scanImages(): Promise<AccessibilityIssue[]> {
+  private scanImages(): AccessibilityIssue[] {
     const images = document.querySelectorAll('img')
     const issues: AccessibilityIssue[] = []
 
     console.log(`🔍 DOMAnalyzer: Scanning ${images.length} images for accessibility issues`)
 
     images.forEach((img, index) => {
-      console.log(`   🖼️ Image ${index + 1}: src="${img.src}", alt="${img.getAttribute('alt') || '[no alt]'}"`)
+      console.log(`   🖼️ Image ${index + 1}: src="${img.src}", alt="${img.getAttribute('alt') ?? '[no alt]'}"`)
 
       const imageIssues = this.analyzeElement(img)
       console.log(`      Issues found: ${imageIssues.length}`)
@@ -297,7 +307,7 @@ export class DOMAnalyzer {
   /**
    * Scan forms for accessibility issues
    */
-  private async scanForms(): Promise<AccessibilityIssue[]> {
+  private scanForms(): AccessibilityIssue[] {
     const formElements = document.querySelectorAll('input, select, textarea, button, form')
     const issues: AccessibilityIssue[] = []
 
@@ -312,7 +322,7 @@ export class DOMAnalyzer {
   /**
    * Scan links for accessibility issues
    */
-  private async scanLinks(): Promise<AccessibilityIssue[]> {
+  private scanLinks(): AccessibilityIssue[] {
     const links = document.querySelectorAll('a')
     const issues: AccessibilityIssue[] = []
 
@@ -367,7 +377,7 @@ export class DOMAnalyzer {
           element: 'heading',
           description: issue.description,
           suggestion: issue.suggestion,
-          location: `H${issue.affectedElement || 'unknown'}`,
+          location: `H${issue.affectedElement ?? 'unknown'}`,
           xpath: issue.xpath,
           domPath: issue.xpath
         })
@@ -463,12 +473,12 @@ export class DOMAnalyzer {
     try {
       console.log('🔍 Starting color contrast scan...')
 
-      const contrastIssues = await this.colorContrastAnalyzer.analyzeContrastRatios()
+      const contrastIssues = await this.colorContrastAnalyzer?.analyzeContrastRatios() ?? []
 
       const accessibilityIssues: AccessibilityIssue[] = contrastIssues.map((issue: any) => ({
         type: 'color-contrast',
-        severity: issue.contrastRatio < 3 ? 'high' : issue.contrastRatio < 4.5 ? 'medium' : 'low',
-        element: issue.element?.tagName?.toLowerCase() || 'unknown',
+        severity: (issue.contrastRatio < 3 ? 'high' : issue.contrastRatio < 4.5 ? 'medium' : 'low') as 'high' | 'medium' | 'low',
+        element: issue.element?.tagName?.toLowerCase() ?? 'unknown',
         description: `Contrast ratio ${issue.contrastRatio.toFixed(2)}:1 is below WCAG ${issue.wcagLevel} requirement of ${issue.requiredRatio}:1`,
         suggestion: issue.suggestion,
         location: this.getElementLocation(issue.element),
@@ -491,14 +501,14 @@ export class DOMAnalyzer {
     try {
       console.log('🔍 Starting skip link scan...')
 
-      const skipLinkOpportunities = await this.skipLinkGenerator.detectMissingSkipLinks()
+      const skipLinkOpportunities = await this.skipLinkGenerator?.detectMissingSkipLinks() ?? []
 
       const accessibilityIssues: AccessibilityIssue[] = skipLinkOpportunities.map((opportunity: SkipLinkOpportunity) => ({
         type: 'missing-skip-link',
-        severity: opportunity.priority === 'high' ? 'high' : opportunity.priority === 'medium' ? 'medium' : 'low',
+        severity: (opportunity.priority === 'high' ? 'high' : opportunity.priority === 'medium' ? 'medium' : 'low') as 'high' | 'medium' | 'low',
         element: opportunity.targetArea,
         description: `Missing skip link for ${opportunity.targetArea} content area`,
-        suggestion: `Add skip link: "${opportunity.suggestedText}" linking to #${opportunity.targetElement.id || 'target-id'}`,
+        suggestion: `Add skip link: "${opportunity.suggestedText}" linking to #${opportunity.targetElement.id ?? 'target-id'}`,
         location: this.getElementLocation(opportunity.targetElement as HTMLElement),
         xpath: this.getElementXPath(opportunity.targetElement as HTMLElement),
         domPath: this.getElementDomPath(opportunity.targetElement as HTMLElement)
@@ -515,7 +525,7 @@ export class DOMAnalyzer {
   /**
    * Scan page metadata (title, language)
    */
-  private async scanPageMetadata(): Promise<AccessibilityIssue[]> {
+  private scanPageMetadata(): AccessibilityIssue[] {
     // TODO: Phase 3.1 - Implement page metadata analysis
     // Import and use PageMetadataAnalyzer
     return []
@@ -524,7 +534,7 @@ export class DOMAnalyzer {
   /**
    * Scan focus management issues
    */
-  private async scanFocusManagement(): Promise<AccessibilityIssue[]> {
+  private scanFocusManagement(): AccessibilityIssue[] {
     // TODO: Phase 3.2 - Implement focus management analysis
     // Import and use FocusManagementAnalyzer
     return []
@@ -533,7 +543,7 @@ export class DOMAnalyzer {
   /**
    * Scan form validation issues
    */
-  private async scanFormValidation(): Promise<AccessibilityIssue[]> {
+  private scanFormValidation(): AccessibilityIssue[] {
     // TODO: Phase 3.3 - Implement form validation analysis
     // Import and use FormValidationAnalyzer
     return []
@@ -545,7 +555,8 @@ export class DOMAnalyzer {
   public analyzeElement(element: Element): AccessibilityIssue[] {
     // Check cache first
     if (this.elementCache.has(element)) {
-      return this.elementCache.get(element)!
+      const cached = this.elementCache.get(element)
+      return cached ?? []
     }
 
     const issues: AccessibilityIssue[] = []
@@ -553,7 +564,7 @@ export class DOMAnalyzer {
 
     // Debug: Log element analysis
     if (element.tagName === 'IMG') {
-      console.log(`🔍 DOMAnalyzer: Analyzing IMG element: src="${(element as HTMLImageElement).src}", alt="${(element as HTMLImageElement).getAttribute('alt') || '[no alt]'}"`)
+      console.log(`🔍 DOMAnalyzer: Analyzing IMG element: src="${(element as HTMLImageElement).src}", alt="${(element as HTMLImageElement).getAttribute('alt') ?? '[no alt]'}"`)
     }
 
     // Images without alt text (High)
@@ -699,7 +710,7 @@ export class DOMAnalyzer {
     return new IntersectionObserver((entries) => {
       entries.forEach(entry => {
         if (entry.isIntersecting) {
-          this.scanQueue.push(entry.target as Element)
+          this.scanQueue.push(entry.target)
           this.processScanQueue()
         }
       })
@@ -710,13 +721,15 @@ export class DOMAnalyzer {
    * Process the scan queue for lazy analysis
    */
   private async processScanQueue(): Promise<void> {
-    if (this.isScanning || this.scanQueue.length === 0) return
+    if (this.isScanning ?? this.scanQueue.length === 0) return
 
     this.isScanning = true
 
     while (this.scanQueue.length > 0) {
-      const element = this.scanQueue.shift()!
-      this.analyzeElement(element)
+      const element = this.scanQueue.shift()
+      if (element) {
+        this.analyzeElement(element)
+      }
 
       // Yield control to prevent blocking
       await new Promise(resolve => setTimeout(resolve, 0))
@@ -759,7 +772,7 @@ export class DOMAnalyzer {
   private getFormControlType(element: Element): string {
     if (element.tagName === 'INPUT') {
       const input = element as HTMLInputElement
-      const type = input.type?.toLowerCase() || 'text'
+      const type = input.type?.toLowerCase() ?? 'text'
 
       switch (type) {
         case 'email': return 'Email input'
@@ -815,7 +828,7 @@ export class DOMAnalyzer {
    */
   private hasAccessibleLabel(element: Element): boolean {
     // Already has ARIA labels
-    if (element.hasAttribute('aria-label') || element.hasAttribute('aria-labelledby')) {
+    if (element.hasAttribute('aria-label') ?? element.hasAttribute('aria-labelledby')) {
       return true
     }
 
@@ -846,7 +859,7 @@ export class DOMAnalyzer {
   private hasGenericLinkText(element: Element): boolean {
     const text = element.textContent?.toLowerCase().trim()
     const genericTexts = /^(click|learn|read|more|here|this|link|go|submit|download)$/i
-    return genericTexts.test(text || '')
+    return genericTexts.test(text ?? '')
   }
 
   /**
@@ -897,7 +910,7 @@ export class DOMAnalyzer {
    * Check if element has aria-label
    */
   private hasAriaLabel(element: Element): boolean {
-    return element.hasAttribute('aria-label') || element.hasAttribute('aria-labelledby')
+    return element.hasAttribute('aria-label') ?? element.hasAttribute('aria-labelledby')
   }
 
   /**
@@ -959,7 +972,7 @@ export class DOMAnalyzer {
    * Get element location for reporting
    */
  private getElementLocation(element: HTMLElement): string {
-   if (!element || !element.tagName) {
+   if (!element?.tagName) {
      return 'unknown element'
    }
 
@@ -978,7 +991,7 @@ export class DOMAnalyzer {
 
     for (const el of elements) {
       if (el === element) break
-      lineNumber += Math.ceil(el.textContent?.length || 0 / 80)
+      lineNumber += Math.ceil(el.textContent?.length ?? 0 / 80)
     }
 
     return Math.max(1, lineNumber)
@@ -988,7 +1001,7 @@ export class DOMAnalyzer {
    * Get element XPath
    */
   private getElementXPath(element: HTMLElement): string {
-    if (!element || !element.tagName) {
+    if (!element?.tagName) {
       return '/html/body'
     }
 
@@ -1001,7 +1014,7 @@ export class DOMAnalyzer {
     }
 
     let index = 0
-    const siblings = element.parentNode?.children || []
+    const siblings = element.parentNode?.children ?? []
 
     for (let i = 0; i < siblings.length; i++) {
       const sibling = siblings[i] as HTMLElement
@@ -1021,7 +1034,7 @@ export class DOMAnalyzer {
    * Get element DOM path
    */
  private getElementDomPath(element: HTMLElement): string {
-   if (!element || !element.tagName) {
+   if (!element?.tagName) {
      return 'body'
    }
 
@@ -1051,7 +1064,7 @@ export const domAnalyzer = new DOMAnalyzer()
 /**
  * Apply heading remediations to improve structure
  */
-async function applyHeadingRemediations(remediations: any[]): Promise<any[]> {
+async function applyHeadingRemediations(remediations: Array<{action: string; element?: Element; xpath?: string; suggestedLevel?: number; suggestedContent?: string; ariaEnhancement?: any}>): Promise<Array<{success: boolean; error?: string; action: string; xpath?: string; suggestedLevel?: number; remediationDetails?: any}>> {
   const results: any[] = []
 
   for (let i = 0; i < remediations.length; i++) {
@@ -1064,9 +1077,7 @@ async function applyHeadingRemediations(remediations: any[]): Promise<any[]> {
       results.push(result)
 
       // Use stored metadata safely instead of element reference
-      const elementInfo = typeof result.oldElement === 'object' && result.oldElement?.tagName
-        ? result.oldElement.tagName
-        : result.newElement?.tagName || 'Unknown'
+      const elementInfo = (result as any)?.oldElement?.tagName ?? (result as any)?.newElement?.tagName ?? 'Unknown'
       console.log(`✅ Applied remediation ${i + 1}: ${result.action} for ${elementInfo}`)
 
       // Small delay between remediations to avoid overwhelming the DOM
@@ -1123,7 +1134,7 @@ async function applySingleHeadingRemediation(remediation: any): Promise<any> {
     }
 
     if (!targetElement) {
-      throw new Error(`Could not find element for remediation. XPath: ${xpath}, Element provided: ${element?.tagName || 'undefined'}`)
+      throw new Error(`Could not find element for remediation. XPath: ${xpath}, Element provided: ${element?.tagName ?? 'undefined'}`)
     }
 
     console.log(`🔧 Applying ${action} remediation:`, {
@@ -1205,7 +1216,7 @@ async function insertHeadingElement(remediation: any): Promise<any> {
       insertionPoint = mainContent
     }
 
-    if (!insertionPoint || !insertionPoint.parentNode) {
+    if (!insertionPoint?.parentNode) {
       throw new Error(`Could not find valid insertion point for: ${xpath}`)
     }
 
@@ -1213,7 +1224,7 @@ async function insertHeadingElement(remediation: any): Promise<any> {
 
     // Create new heading element
     const heading = document.createElement(`h${suggestedLevel}`)
-    heading.textContent = suggestedContent || `Section ${suggestedLevel} Heading`
+    heading.textContent = suggestedContent ?? `Section ${suggestedLevel} Heading`
 
     // Insert before the insertion point
     if (insertionPoint.parentNode) {
@@ -1248,7 +1259,7 @@ async function insertHeadingElement(remediation: any): Promise<any> {
  */
 async function replaceHeadingElement(element: Element, suggestedLevel: number, suggestedContent?: string): Promise<any> {
   const newHeading = document.createElement(`h${suggestedLevel}`)
-  newHeading.textContent = suggestedContent || element.textContent || `Heading Level ${suggestedLevel}`
+  newHeading.textContent = suggestedContent ?? element.textContent ?? `Heading Level ${suggestedLevel}`
 
   element.parentNode?.replaceChild(newHeading, element)
 
@@ -1293,7 +1304,7 @@ async function convertToHeadingElement(
 
     // Change tag to heading
     const newElement = document.createElement(`h${suggestedLevel}`)
-    newElement.textContent = suggestedContent || element.textContent || ''
+    newElement.textContent = suggestedContent ?? element.textContent ?? ''
 
     // Copy attributes
     for (const attr of element.attributes) {
@@ -1338,7 +1349,7 @@ async function convertToHeadingElement(
     }
   } catch (error) {
     console.error(`❌ Failed to convert element to heading:`, error)
-    console.error(`   Element provided:`, element?.tagName || 'undefined')
+    console.error(`   Element provided:`, element?.tagName ?? 'undefined')
     console.error(`   Suggested level: ${suggestedLevel}`)
 
     // Store element info before it might be lost

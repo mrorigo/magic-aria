@@ -6,7 +6,7 @@ export class Logger {
   private logBuffer: string[] = []
   private maxBufferSize = 1000
 
-  constructor(enableDetailedLogging: boolean = false) {
+  constructor(enableDetailedLogging = false) {
     this.enableDetailedLogging = enableDetailedLogging
   }
 

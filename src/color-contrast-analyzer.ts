@@ -12,7 +12,7 @@ import type {
   RemediationOption
 } from './types.js'
 
-import { PersistentCacheAdapter } from './persistent-cache-adapter.js'
+import { PersistentCache } from './persistent-cache-client.js'
 
 // RGB color interface for color manipulation
 interface RGBColor {
@@ -21,18 +21,17 @@ interface RGBColor {
   b: number;
 }
 
-// Use persistent cache adapter type alias for backward compatibility
-type ContrastCache = PersistentCacheAdapter<ContrastCacheEntry>
+// Use persistent cache directly - no fallback mechanisms
+type ContrastCache = PersistentCache<ContrastCacheEntry>
 
 
 /**
  * Color contrast analyzer for accessibility compliance
  */
 export class ColorContrastAnalyzer {
-  private cache: ContrastCache = new PersistentCacheAdapter<ContrastCacheEntry>(undefined, {
-    url: typeof window !== 'undefined' ? window.location.href : '',
-    analyzerType: 'color-contrast-analyzer'
-  })
+  private cache: ContrastCache = new PersistentCache<ContrastCacheEntry>(
+    typeof window !== 'undefined' ? window.location.href : ''
+  )
   private stats: ContrastProcessingStats = {
     totalProcessed: 0,
     cacheHits: 0,
@@ -57,16 +56,15 @@ export class ColorContrastAnalyzer {
   }
 
   /**
-    * Get cache statistics for debugging
-    */
-   getCacheStats(): { size: number; entries: string[] } {
-     const stats = this.cache.getStatsSync()
-     const keys = this.cache.getKeysSync()
-     return {
-       size: stats.size,
-       entries: keys.slice(0, 10) // First 10 keys
-     }
-   }
+     * Get cache statistics for debugging
+     */
+    async getCacheStats(): Promise<{ size: number; entries: string[] }> {
+      const stats = await this.cache.getStats()
+      return {
+        size: stats.size,
+        entries: [] // PersistentCache doesn't expose keys for security
+      }
+    }
 
   /**
     * Analyze contrast ratios for all elements on the page
@@ -971,10 +969,10 @@ Return only the CSS suggestions, no explanations.`
   }
 
   /**
-   * Clear cache and reset statistics
-   */
-  clearCache(): void {
-    this.cache.clearSync()
+    * Clear cache and reset statistics
+    */
+   async clearCache(): Promise<void> {
+     await this.cache.clear()
     this.stats = {
       totalProcessed: 0,
       cacheHits: 0,
@@ -996,7 +994,7 @@ Return only the CSS suggestions, no explanations.`
   /**
    * Validate the contrast analyzer configuration and dependencies
    */
-  validate(): { isValid: boolean; errors: string[]; warnings: string[] } {
+  async validate(): Promise<{ isValid: boolean; errors: string[]; warnings: string[] }> {
     const errors: string[] = []
     const warnings: string[] = []
 
@@ -1013,8 +1011,8 @@ Return only the CSS suggestions, no explanations.`
 
       // Validate cache functionality
       try {
-        void this.cache.get('test-key')
-        void this.cache.set('test-key', {
+        await this.cache.get('test-key')
+        await this.cache.set('test-key', {
           analysis: {
             totalElements: 0,
             issues: [],
@@ -1030,7 +1028,10 @@ Return only the CSS suggestions, no explanations.`
           },
           remediations: [],
           url: 'test-url',
-          elementCount: 0
+          elementCount: 0,
+          timestamp: Date.now(),
+          expiresAt: Date.now() + 86400000, // 24 hours
+          domain: 'test-domain'
         })
       } catch (cacheError) {
         errors.push(`Cache functionality failed: ${cacheError instanceof Error ? cacheError.message : 'Unknown error'}`)
@@ -1061,7 +1062,7 @@ Return only the CSS suggestions, no explanations.`
   /**
    * Get system health status
    */
-  getHealthStatus(): {
+  async  getHealthStatus():Promise< {
     status: 'healthy' | 'degraded' | 'unhealthy'
     details: {
       cacheWorking: boolean
@@ -1069,8 +1070,8 @@ Return only the CSS suggestions, no explanations.`
       errorRate: number
       averageResponseTime: number
     }
-  } {
-    const validation = this.validate()
+  }> {
+    const validation = await this.validate()
     const errorRate = this.stats.totalProcessed > 0 ?
       this.stats.errors / this.stats.totalProcessed : 0
 
@@ -1099,20 +1100,28 @@ export const colorContrastAnalyzer = new ColorContrastAnalyzer()
 
 // Make debug functions available globally for testing
 if (typeof window !== 'undefined') {
-  (window as any).debugContrastCache = () => {
+  (window as any).debugContrastCache = async () => {
     console.log('🔧 CONTRAST CACHE DEBUG FUNCTIONS:')
-    console.log('  window.colorContrastAnalyzer.getCacheStats() - Show cache statistics')
-    console.log('  window.colorContrastAnalyzer.clearCache() - Clear all cached analyses')
-    console.log('  window.debugContrastKeys() - Show current cache keys')
+    console.log('  await window.colorContrastAnalyzer.getCacheStats() - Show cache statistics')
+    console.log('  await window.colorContrastAnalyzer.clearCache() - Clear all cached analyses')
+    console.log('  Note: PersistentCache doesn\'t expose keys for security reasons')
 
-    const stats = colorContrastAnalyzer.getCacheStats()
-    console.log('📊 Current cache stats:', stats)
+    try {
+      const stats = await colorContrastAnalyzer.getCacheStats()
+      console.log('📊 Current cache stats:', stats)
+    } catch (error) {
+      console.error('Error getting cache stats:', error)
+    }
   }
 
-  (window as any).debugContrastKeys = () => {
-    const stats = colorContrastAnalyzer.getCacheStats()
-    console.log('🔑 Current cache keys:', stats.entries)
-    console.log('📊 Cache size:', stats.size)
+  (window as any).debugContrastKeys = async () => {
+    try {
+      const stats = await colorContrastAnalyzer.getCacheStats()
+      console.log('📊 Cache size:', stats.size)
+      console.log('🔑 Note: Keys not available in PersistentCache for security')
+    } catch (error) {
+      console.error('Error getting cache keys:', error)
+    }
   }
 
   console.log('🔧 Debug functions loaded:')

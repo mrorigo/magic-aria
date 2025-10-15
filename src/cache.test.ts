@@ -648,24 +648,24 @@ describe('Cache', () => {
     it('should handle invalid key types gracefully', () => {
       // TypeScript should prevent this, but testing runtime behavior
       expect(() => {
-        // @ts-ignore - Testing runtime behavior with invalid types
+        // @ts-expect-error - Testing runtime behavior with invalid types
         cache.set(null, { data: 'test' })
       }).not.toThrow()
 
       expect(() => {
-        // @ts-ignore - Testing runtime behavior with invalid types
+        // @ts-expect-error - Testing runtime behavior with invalid types
         cache.set(undefined, { data: 'test' })
       }).not.toThrow()
     })
 
     it('should handle invalid entry data gracefully', () => {
       expect(() => {
-        // @ts-ignore - Testing runtime behavior with invalid data
+        // @ts-expect-error - Testing runtime behavior with invalid data
         cache.set('test', null)
       }).not.toThrow()
 
       expect(() => {
-        // @ts-ignore - Testing runtime behavior with invalid data
+        // @ts-expect-error - Testing runtime behavior with invalid data
         cache.set('test', undefined)
       }).not.toThrow()
     })

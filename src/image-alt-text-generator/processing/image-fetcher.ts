@@ -82,7 +82,7 @@ export class ImageFetcher {
           if (message.success && message.text) {
             resolve(message.text)
           } else {
-            reject(new Error(message.error || 'Alt text with image request failed'))
+            reject(new Error(message.error ?? 'Alt text with image request failed'))
           }
         }
       }
@@ -121,7 +121,7 @@ export class ImageFetcher {
           if (message.success && message.text) {
             resolve(message.text)
           } else {
-            reject(new Error(message.error || 'Text-only alt text request failed'))
+            reject(new Error(message.error ?? 'Text-only alt text request failed'))
           }
         }
       }
@@ -153,7 +153,7 @@ export class ImageFetcher {
       }
 
       const contentType = response.headers.get('content-type')
-      if (!contentType || !contentType.startsWith('image/')) {
+      if (!contentType?.startsWith('image/')) {
         throw new Error(`Invalid content type: ${contentType}`)
       }
 
@@ -207,7 +207,7 @@ export class ImageFetcher {
 
     // Use filename as a hint if available
     if (request.imageSrc) {
-      const filename = request.imageSrc.split('/').pop() || ''
+      const filename = request.imageSrc.split('/').pop() ?? ''
       const cleanFilename = filename.split('?')[0] // Remove query parameters
       if (cleanFilename && !cleanFilename.includes('.') === false) {
         const nameWithoutExt = cleanFilename.substring(0, cleanFilename.lastIndexOf('.'))
@@ -230,7 +230,7 @@ export class ImageFetcher {
       description += ` Classes: ${img.className}.`
     }
 
-    return description || 'Image with no additional context available'
+    return description ?? 'Image with no additional context available'
   }
 
   /**
@@ -262,7 +262,7 @@ export class ImageFetcher {
 
     // Higher confidence for specific image types that are easier to describe
     const imgSrc = context.toLowerCase()
-    if (imgSrc.includes('logo') || imgSrc.includes('icon')) {
+    if (imgSrc.includes('logo') ?? imgSrc.includes('icon')) {
       confidence += 0.1
     }
 

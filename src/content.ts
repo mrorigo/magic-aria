@@ -2,18 +2,19 @@
  * Content script for Magic ARIA Chrome extension
  * Handles accessibility scanning and DOM analysis on web pages
  */
-/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-argument, @typescript-eslint/prefer-nullish-coalescing, @typescript-eslint/no-misused-promises, @typescript-eslint/require-await, @typescript-eslint/no-floating-promises, @typescript-eslint/unbound-method, @typescript-eslint/await-thenable, @typescript-eslint/prefer-optional-chain */
+/* eslint-disable @typescript-eslint/no-misused-promises, @typescript-eslint/require-await, @typescript-eslint/no-floating-promises, @typescript-eslint/unbound-method, @typescript-eslint/await-thenable */
 
 import type {
-          AccessibilityScanRequest,
-          ScanResult,
-          DOMAnalysisRequest,
-          ErrorResponse,
-          ContentScriptReady,
-          AccessibilityIssue,
-          FormLabelResult,
-          LinkButtonAriaLabelResult
-        } from './types.js'
+  AccessibilityScanRequest,
+  ScanResult,
+  ErrorResponse,
+  ContentScriptReady,
+  AccessibilityIssue,
+  FormLabelResult,
+  LinkButtonAriaLabelResult,
+  SuccessResponse,
+  HeadingRemediation
+} from './types.js'
 
 // Import form label generator
 import { formAnalyzer } from './form-label-generator.js'
@@ -175,7 +176,7 @@ history.pushState = function(...args) {
       console.log('🔄 pushState navigation detected:', lastUrl, '->', newUrl)
       lastUrl = newUrl
       currentUrl = newUrl
-      checkAndTriggerAutoScan()
+      void checkAndTriggerAutoScan()
     }
   }, 100)
 }
@@ -188,7 +189,7 @@ history.replaceState = function(...args) {
       console.log('🔄 replaceState navigation detected:', lastUrl, '->', newUrl)
       lastUrl = newUrl
       currentUrl = newUrl
-      checkAndTriggerAutoScan()
+      void checkAndTriggerAutoScan()
     }
   }, 100)
 }
@@ -214,7 +215,7 @@ async function initializeContentScript(): Promise<void> {
   // Log all images currently in DOM
   const images = document.querySelectorAll('img')
   images.forEach((img, index) => {
-    console.log(`   🖼️ Image ${index + 1}: src="${img.src}", alt="${img.getAttribute('alt') || '[no alt]'}"`)
+    console.log(`   🖼️ Image ${index + 1}: src="${img.src}", alt="${img.getAttribute('alt') ?? '[no alt]'}"`)
   })
 
   // Check if auto-scanning should be triggered
@@ -375,7 +376,7 @@ async function performComprehensiveAutoScan(): Promise<void> {
         totalSpecializedIssues,
         totalRemediations,
         analyzersUsed: Object.keys(analyzers).length
-      } as any, // Cast to any to extend metadata with additional properties
+      } as ScanResult['metadata'],
       success: true
     }
 
@@ -395,11 +396,11 @@ async function performComprehensiveAutoScan(): Promise<void> {
  */
 async function getExtensionSettings(): Promise<{ autoScan: boolean; scanDelay: number }> {
   return new Promise((resolve) => {
-    chrome.storage.local.get(['settings'], (result) => {
+    chrome.storage.local.get(['settings'], (result: { settings?: { autoScan?: boolean; scanDelay?: number } }) => {
       const settings = result.settings || {}
       resolve({
-        autoScan: settings.autoScan || false,
-        scanDelay: settings.scanDelay || 1000
+        autoScan: settings.autoScan ?? false,
+        scanDelay: settings.scanDelay ?? 1000
       })
     })
   })
@@ -410,8 +411,8 @@ async function getExtensionSettings(): Promise<{ autoScan: boolean; scanDelay: n
  */
 async function checkDomainEnabled(domain: string): Promise<boolean> {
   return new Promise((resolve) => {
-    chrome.storage.local.get(['domainSettings'], (result) => {
-      const domainSettings = result.domainSettings || {}
+    chrome.storage.local.get(['domainSettings'], (result: { domainSettings?: Record<string, { enabled?: boolean }> }) => {
+      const domainSettings: Record<string, { enabled?: boolean }> = result.domainSettings || {}
 
       if (domainSettings[domain]) {
         resolve(domainSettings[domain].enabled !== false) // Default to enabled
@@ -440,13 +441,13 @@ function extractDomainFromUrl(url: string): string {
 // MESSAGE FLOW ARCHITECTURE:
 // Content Script → AI_REQUEST (GENERATE_TEXT) → Background Script → AI Service Processing → Background Script → AI_RESPONSE → Content Script
 // Content Script NEVER receives AI_REQUEST from Background Script - only sends requests and receives responses
-chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((message: unknown, _sender, sendResponse) => {
   console.log('Content script received message:', message)
 
   try {
-    switch (message.type) {
+    switch ((message as { type?: string }).type) {
       case 'SCAN_REQUEST':
-        handleScanRequest(message, sendResponse)
+        handleScanRequest(message as AccessibilityScanRequest, sendResponse)
         break
 
       case 'DOM_ANALYSIS_REQUEST':
@@ -454,15 +455,15 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         break
 
       case 'DOMAIN_STATE_UPDATE':
-        handleDomainStateUpdate(message, sendResponse)
+        handleDomainStateUpdate(message as { enabled?: boolean; domain?: string }, sendResponse)
         break
 
       case 'EXTENSION_STATE':
-        handleExtensionStateChange(message, sendResponse)
+        handleExtensionStateChange(message as { isEnabled?: boolean }, sendResponse)
         break
 
       case 'SETTINGS_UPDATE':
-        handleSettingsUpdate(message, sendResponse)
+        handleSettingsUpdate(message as { settings?: { autoScan?: boolean; scanDelay?: number } }, sendResponse)
         break
 
       case 'GENERATE_ALT_TEXT':
@@ -494,7 +495,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         break
 
       case 'APPLY_HEADING_REMEDIATION':
-        handleApplyHeadingRemediationRequest(message, sendResponse)
+        handleApplyHeadingRemediationRequest(message as { remediationIndex: number }, sendResponse)
         break
 
       case 'GET_HEADING_ANALYSIS':
@@ -526,7 +527,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     }
   } catch (error) {
     console.error('Error handling message:', error)
-    sendErrorResponse(sendResponse, 'MESSAGE_HANDLER_ERROR', (error as Error).message)
+    sendErrorResponse(sendResponse, 'MESSAGE_HANDLER_ERROR', (error as Error).message, error)
   }
 
   return true // Keep the message channel open for async response
@@ -535,12 +536,12 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 // Handle scan requests
 async function handleScanRequest(
   message: AccessibilityScanRequest,
-  sendResponse: (response: any) => void
+  sendResponse: (response: ScanResult | ErrorResponse) => void
 ): Promise<void> {
   try {
     console.log(`Starting ${message.scanType} accessibility scan`)
 
-    const scanResults = await domAnalyzer.scanPage(message.scanType)
+    const scanResults = await domAnalyzer.scanPage(message.scanType as 'full' | 'images' | 'forms' | 'links' | 'headings' | 'color-contrast' | 'skip-links' | 'page-metadata' | 'focus-management' | 'form-validation')
 
     // Debug: Log all issues found to see what's actually detected
     console.log('🔍 DEBUG - All issues found:')
@@ -643,7 +644,7 @@ async function handleScanRequest(
     sendResponse(result)
   } catch (error) {
     console.error('❌ Error performing scan:', error)
-    sendErrorResponse(sendResponse, 'SCAN_ERROR', (error as Error).message)
+    sendErrorResponse(sendResponse, 'SCAN_ERROR', (error as Error).message, error)
   }
 }
 
@@ -651,22 +652,22 @@ async function handleScanRequest(
 // DOM analysis functionality has been moved to DOMAnalyzer class
 // Use SCAN_REQUEST with scanType 'full' for comprehensive analysis
 async function handleDOMAnalysisRequest(
-  _message: DOMAnalysisRequest,
-  sendResponse: (response: any) => void
+  _message: unknown,
+  sendResponse: (response: ErrorResponse) => void
 ): Promise<void> {
   try {
     console.log('DOM_ANALYSIS_REQUEST is deprecated. Use SCAN_REQUEST with scanType "full" instead.')
 
     // Return deprecation notice
-    sendErrorResponse(sendResponse, 'DEPRECATED_API', 'DOM_ANALYSIS_REQUEST is deprecated. Use SCAN_REQUEST with scanType "full" for comprehensive DOM analysis.')
+    sendErrorResponse(sendResponse, 'DEPRECATED_API', 'DOM_ANALYSIS_REQUEST is deprecated. Use SCAN_REQUEST with scanType "full" for comprehensive DOM analysis.', {deprecated: true})
   } catch (error) {
     console.error('Error handling deprecated DOM analysis request:', error)
-    sendErrorResponse(sendResponse, 'DOM_ANALYSIS_ERROR', 'DOM analysis functionality has been moved to DOMAnalyzer class')
+    sendErrorResponse(sendResponse, 'DOM_ANALYSIS_ERROR', 'DOM analysis functionality has been moved to DOMAnalyzer class', {moved: true})
   }
 }
 
 // Handle domain state updates
-function handleDomainStateUpdate(message: any, sendResponse: (response: any) => void): void {
+function handleDomainStateUpdate(message: { enabled?: boolean; domain?: string }, sendResponse: (response: SuccessResponse | ErrorResponse) => void): void {
   try {
     console.log('Content script received domain state update:', message)
 
@@ -680,7 +681,7 @@ function handleDomainStateUpdate(message: any, sendResponse: (response: any) => 
       // Trigger auto-scan if we're on this domain and auto-scan is enabled
       if (extractDomainFromUrl(currentUrl) === domain) {
         console.log('🔄 Domain enabled - checking if auto-scan should run...')
-        checkAndTriggerAutoScan()
+        void checkAndTriggerAutoScan()
       }
     } else {
       console.log(`Magic ARIA disabled for domain: ${domain}`)
@@ -696,12 +697,12 @@ function handleDomainStateUpdate(message: any, sendResponse: (response: any) => 
     sendResponse({ type: 'SUCCESS', data: { processed: true } })
   } catch (error) {
     console.error('Error handling domain state update:', error)
-    sendErrorResponse(sendResponse, 'DOMAIN_STATE_UPDATE_ERROR', (error as Error).message)
+    sendErrorResponse(sendResponse, 'DOMAIN_STATE_UPDATE_ERROR', (error as Error).message, error)
   }
 }
 
 // Handle extension state changes
-function handleExtensionStateChange(message: any, sendResponse: (response: any) => void): void {
+function handleExtensionStateChange(message: { isEnabled?: boolean }, sendResponse: (response: SuccessResponse | ErrorResponse) => void): void {
   try {
     console.log('Content script received extension state change:', message)
 
@@ -712,7 +713,7 @@ function handleExtensionStateChange(message: any, sendResponse: (response: any) 
       console.log('Magic ARIA extension enabled globally')
       // Content script can continue normal operation
       // Check if auto-scan should be triggered
-      checkAndTriggerAutoScan()
+      void checkAndTriggerAutoScan()
     } else {
       console.log('Magic ARIA extension disabled globally')
       // Content script should minimize activity globally
@@ -727,12 +728,12 @@ function handleExtensionStateChange(message: any, sendResponse: (response: any) 
     sendResponse({ type: 'SUCCESS', data: { processed: true } })
   } catch (error) {
     console.error('Error handling extension state change:', error)
-    sendErrorResponse(sendResponse, 'EXTENSION_STATE_CHANGE_ERROR', (error as Error).message)
+    sendErrorResponse(sendResponse, 'EXTENSION_STATE_CHANGE_ERROR', (error as Error).message, error)
   }
 }
 
 // Handle settings updates
-function handleSettingsUpdate(message: any, sendResponse: (response: any) => void): void {
+function handleSettingsUpdate(message: { settings?: { autoScan?: boolean; scanDelay?: number } }, sendResponse: (response: SuccessResponse | ErrorResponse) => void): void {
   try {
     console.log('Content script received settings update:', message)
 
@@ -746,7 +747,7 @@ function handleSettingsUpdate(message: any, sendResponse: (response: any) => voi
         if (newSettings.autoScan) {
           // Auto-scan enabled - trigger scan if conditions are met
           console.log('🚀 Auto-scan enabled - checking if scan should run...')
-          checkAndTriggerAutoScan()
+          void checkAndTriggerAutoScan()
         } else {
           // Auto-scan disabled - cancel any pending scans
           if (autoScanTimeout) {
@@ -767,13 +768,13 @@ function handleSettingsUpdate(message: any, sendResponse: (response: any) => voi
     sendResponse({ type: 'SUCCESS', data: { processed: true } })
   } catch (error) {
     console.error('Error handling settings update:', error)
-    sendErrorResponse(sendResponse, 'SETTINGS_UPDATE_ERROR', (error as Error).message)
+    sendErrorResponse(sendResponse, 'SETTINGS_UPDATE_ERROR', (error as Error).message, error)
   }
 }
 
 // Handle unknown message types
-function handleUnknownMessage(message: any, sendResponse: (response: any) => void): void {
-  sendErrorResponse(sendResponse, 'UNKNOWN_MESSAGE_TYPE', `Unknown message type: ${message.type}`)
+function handleUnknownMessage(message: unknown, sendResponse: (response: ErrorResponse) => void): void {
+  sendErrorResponse(sendResponse, 'UNKNOWN_MESSAGE_TYPE', `Unknown message type: ${(message as { type?: string }).type || 'undefined'}`, {originalMessage: message})
 }
 
 // Main scanning function that supports different scan types - DEPRECATED
@@ -789,7 +790,7 @@ function handleUnknownMessage(message: any, sendResponse: (response: any) => voi
 // Get extension state for content script
 async function getExtensionState(): Promise<{ isEnabled: boolean }> {
   return new Promise((resolve) => {
-    chrome.storage.local.get(['isEnabled'], (result) => {
+    chrome.storage.local.get(['isEnabled'], (result: { isEnabled?: boolean }) => {
       resolve({
         isEnabled: result.isEnabled ?? true
       })
@@ -799,8 +800,8 @@ async function getExtensionState(): Promise<{ isEnabled: boolean }> {
 
 // Handle alt text generation requests
 async function handleGenerateAltTextRequest(
-  _message: any,
-  sendResponse: (response: any) => void
+  _message: unknown,
+  sendResponse: (response: SuccessResponse | ErrorResponse) => void
 ): Promise<void> {
   try {
     console.log('Content script received alt text generation request')
@@ -808,7 +809,7 @@ async function handleGenerateAltTextRequest(
     // Get extension state to check if alt text generation is enabled
     const state = await getExtensionState()
     if (!state.isEnabled) {
-      sendErrorResponse(sendResponse, 'EXTENSION_DISABLED', 'Extension is currently disabled')
+      sendErrorResponse(sendResponse, 'EXTENSION_DISABLED', 'Extension is currently disabled', {disabled: true})
       return
     }
 
@@ -823,45 +824,53 @@ async function handleGenerateAltTextRequest(
       processingTime: result.processingTime
     }))
 
-    const response = {
-      type: 'ALT_TEXT_GENERATION_RESULT',
-      results,
-      stats: { totalProcessed: results.length, cacheHits: 0, apiCalls: results.length, errors: 0 },
-      success: true,
+    const response: SuccessResponse = {
+      type: 'SUCCESS',
+      data: {
+        type: 'ALT_TEXT_GENERATION_RESULT',
+        results,
+        stats: { totalProcessed: results.length, cacheHits: 0, apiCalls: results.length, errors: 0 },
+        success: true,
+        timestamp: Date.now()
+      },
       timestamp: Date.now()
     }
 
     sendResponse(response)
   } catch (error) {
     console.error('Error generating alt text:', error)
-    sendErrorResponse(sendResponse, 'ALT_TEXT_GENERATION_ERROR', (error as Error).message)
+    sendErrorResponse(sendResponse, 'ALT_TEXT_GENERATION_ERROR', (error as Error).message, error)
   }
 }
 
 // Handle alt text statistics requests
-function handleGetAltTextStats(sendResponse: (response: any) => void): void {
+function handleGetAltTextStats(sendResponse: (response: SuccessResponse | ErrorResponse) => void): void {
   try {
     // Return basic stats for alt text generation
     const stats = { totalProcessed: 0, cacheHits: 0, apiCalls: 0, errors: 0 }
 
-    const response = {
-      type: 'ALT_TEXT_STATS',
-      stats,
-      success: true,
+    const response: SuccessResponse = {
+      type: 'SUCCESS',
+      data: {
+        type: 'ALT_TEXT_STATS',
+        stats,
+        success: true,
+        timestamp: Date.now()
+      },
       timestamp: Date.now()
     }
 
     sendResponse(response)
   } catch (error) {
     console.error('Error getting alt text stats:', error)
-    sendErrorResponse(sendResponse, 'ALT_TEXT_STATS_ERROR', (error as Error).message)
+    sendErrorResponse(sendResponse, 'ALT_TEXT_STATS_ERROR', (error as Error).message, error)
   }
 }
 
 // Handle form label generation requests
 async function handleGenerateFormLabelsRequest(
-  _message: any,
-  sendResponse: (response: any) => void
+  _message: unknown,
+  sendResponse: (response: SuccessResponse | ErrorResponse) => void
 ): Promise<void> {
   try {
     console.log('Content script received form label generation request')
@@ -869,7 +878,7 @@ async function handleGenerateFormLabelsRequest(
     // Get extension state to check if form label generation is enabled
     const state = await getExtensionState()
     if (!state.isEnabled) {
-      sendErrorResponse(sendResponse, 'EXTENSION_DISABLED', 'Extension is currently disabled')
+      sendErrorResponse(sendResponse, 'EXTENSION_DISABLED', 'Extension is currently disabled', {disabled: true})
       return
     }
 
@@ -878,13 +887,17 @@ async function handleGenerateFormLabelsRequest(
     console.log(`📋 Form analysis found ${formAnalysis.unlabeledInputs.length} unlabeled inputs`)
 
     if (formAnalysis.unlabeledInputs.length === 0) {
-      const response = {
-        type: 'FORM_LABEL_GENERATION_RESULT',
-        results: [],
-        stats: formAnalyzer.getStats(),
-        success: true,
-        timestamp: Date.now(),
-        message: 'No unlabeled form inputs found'
+      const response: SuccessResponse = {
+        type: 'SUCCESS',
+        data: {
+          type: 'FORM_LABEL_GENERATION_RESULT',
+          results: [],
+          stats: formAnalyzer.getStats(),
+          success: true,
+          timestamp: Date.now(),
+          message: 'No unlabeled form inputs found'
+        },
+        timestamp: Date.now()
       }
       sendResponse(response)
       return
@@ -896,44 +909,52 @@ async function handleGenerateFormLabelsRequest(
 
     console.log(`✅ Generated ${labelResults.length} form labels successfully`)
 
-    const response = {
-      type: 'FORM_LABEL_GENERATION_RESULT',
-      results: labelResults,
-      stats: formAnalyzer.getStats(),
-      success: true,
+    const response: SuccessResponse = {
+      type: 'SUCCESS',
+      data: {
+        type: 'FORM_LABEL_GENERATION_RESULT',
+        results: labelResults,
+        stats: formAnalyzer.getStats(),
+        success: true,
+        timestamp: Date.now()
+      },
       timestamp: Date.now()
     }
 
     sendResponse(response)
   } catch (error) {
     console.error('Error generating form labels:', error)
-    sendErrorResponse(sendResponse, 'FORM_LABEL_GENERATION_ERROR', (error as Error).message)
+    sendErrorResponse(sendResponse, 'FORM_LABEL_GENERATION_ERROR', (error as Error).message, error)
   }
 }
 
 // Handle form label statistics requests
-function handleGetFormLabelStats(sendResponse: (response: any) => void): void {
+function handleGetFormLabelStats(sendResponse: (response: SuccessResponse | ErrorResponse) => void): void {
   try {
     const stats = formAnalyzer.getStats()
 
-    const response = {
-      type: 'FORM_LABEL_STATS',
-      stats,
-      success: true,
+    const response: SuccessResponse = {
+      type: 'SUCCESS',
+      data: {
+        type: 'FORM_LABEL_STATS',
+        stats,
+        success: true,
+        timestamp: Date.now()
+      },
       timestamp: Date.now()
     }
 
     sendResponse(response)
   } catch (error) {
     console.error('Error getting form label stats:', error)
-    sendErrorResponse(sendResponse, 'FORM_LABEL_STATS_ERROR', (error as Error).message)
+    sendErrorResponse(sendResponse, 'FORM_LABEL_STATS_ERROR', (error as Error).message, error)
   }
 }
 
 // Handle link/button aria-label generation requests
 async function handleGenerateLinkButtonAriaLabelsRequest(
-  _message: any,
-  sendResponse: (response: any) => void
+  _message: unknown,
+  sendResponse: (response: SuccessResponse | ErrorResponse) => void
 ): Promise<void> {
   try {
     console.log('Content script received link/button aria-label generation request')
@@ -941,7 +962,7 @@ async function handleGenerateLinkButtonAriaLabelsRequest(
     // Get extension state to check if aria-label generation is enabled
     const state = await getExtensionState()
     if (!state.isEnabled) {
-      sendErrorResponse(sendResponse, 'EXTENSION_DISABLED', 'Extension is currently disabled')
+      sendErrorResponse(sendResponse, 'EXTENSION_DISABLED', 'Extension is currently disabled', {disabled: true})
       return
     }
 
@@ -950,13 +971,17 @@ async function handleGenerateLinkButtonAriaLabelsRequest(
     console.log(`📋 Link/Button analysis found ${analysisResult.totalElements} elements to process`)
 
     if (analysisResult.totalElements === 0) {
-      const response = {
-        type: 'LINK_BUTTON_ARIA_LABEL_GENERATION_RESULT',
-        results: [],
-        stats: linkButtonAriaLabelGenerator.getStats(),
-        success: true,
-        timestamp: Date.now(),
-        message: 'No generic links or buttons found'
+      const response: SuccessResponse = {
+        type: 'SUCCESS',
+        data: {
+          type: 'LINK_BUTTON_ARIA_LABEL_GENERATION_RESULT',
+          results: [],
+          stats: linkButtonAriaLabelGenerator.getStats(),
+          success: true,
+          timestamp: Date.now(),
+          message: 'No generic links or buttons found'
+        },
+        timestamp: Date.now()
       }
       sendResponse(response)
       return
@@ -968,42 +993,50 @@ async function handleGenerateLinkButtonAriaLabelsRequest(
 
     console.log(`✅ Generated ${ariaLabelResults.length} aria-labels successfully`)
 
-    const response = {
-      type: 'LINK_BUTTON_ARIA_LABEL_GENERATION_RESULT',
-      results: ariaLabelResults,
-      stats: linkButtonAriaLabelGenerator.getStats(),
-      success: true,
+    const response: SuccessResponse = {
+      type: 'SUCCESS',
+      data: {
+        type: 'LINK_BUTTON_ARIA_LABEL_GENERATION_RESULT',
+        results: ariaLabelResults,
+        stats: linkButtonAriaLabelGenerator.getStats(),
+        success: true,
+        timestamp: Date.now()
+      },
       timestamp: Date.now()
     }
 
     sendResponse(response)
   } catch (error) {
     console.error('Error generating link/button aria-labels:', error)
-    sendErrorResponse(sendResponse, 'LINK_BUTTON_ARIA_LABEL_GENERATION_ERROR', (error as Error).message)
+    sendErrorResponse(sendResponse, 'LINK_BUTTON_ARIA_LABEL_GENERATION_ERROR', (error as Error).message, error)
   }
 }
 
 // Handle link/button aria-label statistics requests
-function handleGetLinkButtonAriaLabelStats(sendResponse: (response: any) => void): void {
+function handleGetLinkButtonAriaLabelStats(sendResponse: (response: SuccessResponse | ErrorResponse) => void): void {
   try {
     const stats = linkButtonAriaLabelGenerator.getStats()
 
-    const response = {
-      type: 'LINK_BUTTON_ARIA_LABEL_STATS',
-      stats,
-      success: true,
+    const response: SuccessResponse = {
+      type: 'SUCCESS',
+      data: {
+        type: 'LINK_BUTTON_ARIA_LABEL_STATS',
+        stats,
+        success: true,
+        timestamp: Date.now()
+      },
       timestamp: Date.now()
     }
 
     sendResponse(response)
   } catch (error) {
     console.error('Error getting link/button aria-label stats:', error)
-    sendErrorResponse(sendResponse, 'LINK_BUTTON_ARIA_LABEL_STATS_ERROR', (error as Error).message)
+    sendErrorResponse(sendResponse, 'LINK_BUTTON_ARIA_LABEL_STATS_ERROR', (error as Error).message, error)
   }
 }
 
 // Generate alt text for images with missing alt attributes using ImageAltTextGenerator
-async function generateAltTextForImages(issues: AccessibilityIssue[]): Promise<any[]> {
+async function generateAltTextForImages(issues: AccessibilityIssue[]): Promise<Array<{element: Element; generatedAlt: string; confidence: number; processingTime: number}>> {
   console.log(`🔄 Processing ${issues.length} missing alt text issues using ImageAltTextGenerator...`)
 
   try {
@@ -1012,7 +1045,7 @@ async function generateAltTextForImages(issues: AccessibilityIssue[]): Promise<a
     const altTextResults = await imageAltTextGenerator.processPageImages()
 
     // Map results back to the original issue format for compatibility
-    const results = altTextResults.map(result => ({
+    const results: Array<{element: Element; generatedAlt: string; confidence: number; processingTime: number}> = altTextResults.map(result => ({
       element: result.element,
       generatedAlt: result.generatedAlt,
       confidence: result.confidence,
@@ -1122,8 +1155,8 @@ async function generateLinkButtonAriaLabelsForIssues(issues: AccessibilityIssue[
  * Handle heading structure generation requests
  */
 async function handleGenerateHeadingStructureRequest(
-  _message: any,
-  sendResponse: (response: any) => void
+  _message: unknown,
+  sendResponse: (response: SuccessResponse | ErrorResponse) => void
 ): Promise<void> {
   try {
     console.log('Content script received heading structure generation request')
@@ -1131,7 +1164,7 @@ async function handleGenerateHeadingStructureRequest(
     // Get extension state to check if heading generation is enabled
     const state = await getExtensionState()
     if (!state.isEnabled) {
-      sendErrorResponse(sendResponse, 'EXTENSION_DISABLED', 'Extension is currently disabled')
+      sendErrorResponse(sendResponse, 'EXTENSION_DISABLED', 'Extension is currently disabled', {disabled: true})
       return
     }
 
@@ -1140,14 +1173,18 @@ async function handleGenerateHeadingStructureRequest(
     console.log(`📋 Heading analysis found ${headingAnalysis.remediationSuggestions.length} remediation suggestions`)
 
     if (headingAnalysis.remediationSuggestions.length === 0) {
-      const response = {
-        type: 'HEADING_STRUCTURE_GENERATION_RESULT',
-        analysis: headingAnalysis,
-        results: [],
-        stats: headingAnalyzer.getAnalysisStats(),
-        success: true,
-        timestamp: Date.now(),
-        message: 'No heading structure improvements needed'
+      const response: SuccessResponse = {
+        type: 'SUCCESS',
+        data: {
+          type: 'HEADING_STRUCTURE_GENERATION_RESULT',
+          analysis: headingAnalysis,
+          results: [],
+          stats: headingAnalyzer.getAnalysisStats(),
+          success: true,
+          timestamp: Date.now(),
+          message: 'No heading structure improvements needed'
+        },
+        timestamp: Date.now()
       }
       sendResponse(response)
       return
@@ -1159,19 +1196,23 @@ async function handleGenerateHeadingStructureRequest(
 
     console.log(`✅ Applied ${remediationResults.length} heading remediations successfully`)
 
-    const response = {
-      type: 'HEADING_STRUCTURE_GENERATION_RESULT',
-      analysis: headingAnalysis,
-      results: remediationResults,
-      stats: headingAnalyzer.getAnalysisStats(),
-      success: true,
+    const response: SuccessResponse = {
+      type: 'SUCCESS',
+      data: {
+        type: 'HEADING_STRUCTURE_GENERATION_RESULT',
+        analysis: headingAnalysis,
+        results: remediationResults,
+        stats: headingAnalyzer.getAnalysisStats(),
+        success: true,
+        timestamp: Date.now()
+      },
       timestamp: Date.now()
     }
 
     sendResponse(response)
   } catch (error) {
     console.error('Error generating heading structure:', error)
-    sendErrorResponse(sendResponse, 'HEADING_STRUCTURE_GENERATION_ERROR', (error as Error).message)
+    sendErrorResponse(sendResponse, 'HEADING_STRUCTURE_GENERATION_ERROR', (error as Error).message, error)
   }
 }
 
@@ -1179,8 +1220,8 @@ async function handleGenerateHeadingStructureRequest(
  * Handle heading remediation application requests
  */
 async function handleApplyHeadingRemediationRequest(
-  message: any,
-  sendResponse: (response: any) => void
+  message: { remediationIndex: number },
+  sendResponse: (response: SuccessResponse | ErrorResponse) => void
 ): Promise<void> {
   try {
     console.log('Content script received heading remediation application request')
@@ -1208,24 +1249,28 @@ async function handleApplyHeadingRemediationRequest(
     // Apply the specific remediation
     const result = await applySingleHeadingRemediation(remediation)
 
-    const response = {
-      type: 'HEADING_REMEDIATION_RESULT',
-      result,
-      success: true,
+    const response: SuccessResponse = {
+      type: 'SUCCESS',
+      data: {
+        type: 'HEADING_REMEDIATION_RESULT',
+        result,
+        success: true,
+        timestamp: Date.now()
+      },
       timestamp: Date.now()
     }
 
     sendResponse(response)
   } catch (error) {
     console.error('Error applying heading remediation:', error)
-    sendErrorResponse(sendResponse, 'HEADING_REMEDIATION_ERROR', (error as Error).message)
+    sendErrorResponse(sendResponse, 'HEADING_REMEDIATION_ERROR', (error as Error).message, error)
   }
 }
 
 // Handle color contrast remediation requests
 async function handleGenerateColorContrastRemediationsRequest(
-  _message: any,
-  sendResponse: (response: any) => void
+  _message: unknown,
+  sendResponse: (response: SuccessResponse | ErrorResponse) => void
 ): Promise<void> {
   try {
     console.log('Content script received color contrast remediation request')
@@ -1239,44 +1284,52 @@ async function handleGenerateColorContrastRemediationsRequest(
     const contrastIssues = await colorContrastAnalyzer.analyzeContrastRatios()
     const remediations = await colorContrastAnalyzer.generateContrastRemediations(contrastIssues)
 
-    const response = {
-      type: 'COLOR_CONTRAST_REMEDIATION_RESULT',
-      results: remediations,
-      stats: colorContrastAnalyzer.getStats(),
-      success: true,
+    const response: SuccessResponse = {
+      type: 'SUCCESS',
+      data: {
+        type: 'COLOR_CONTRAST_REMEDIATION_RESULT',
+        results: remediations,
+        stats: colorContrastAnalyzer.getStats(),
+        success: true,
+        timestamp: Date.now()
+      },
       timestamp: Date.now()
     }
 
     sendResponse(response)
   } catch (error) {
     console.error('Error generating color contrast remediations:', error)
-    sendErrorResponse(sendResponse, 'COLOR_CONTRAST_REMEDIATION_ERROR', (error as Error).message)
+    sendErrorResponse(sendResponse, 'COLOR_CONTRAST_REMEDIATION_ERROR', (error as Error).message, error)
   }
 }
 
 // Handle color contrast statistics requests
-function handleGetColorContrastStats(sendResponse: (response: any) => void): void {
+function handleGetColorContrastStats(sendResponse: (response: SuccessResponse | ErrorResponse) => void): void {
   try {
     const stats = colorContrastAnalyzer.getStats()
 
-    const response = {
-      type: 'COLOR_CONTRAST_STATS',
-      stats,
-      success: true,
+    const response: SuccessResponse = {
+      type: 'SUCCESS',
+      data: {
+        type: 'COLOR_CONTRAST_STATS',
+        stats,
+        success: true,
+        timestamp: Date.now()
+      },
       timestamp: Date.now()
     }
 
     sendResponse(response)
   } catch (error) {
     console.error('Error getting color contrast stats:', error)
-    sendErrorResponse(sendResponse, 'COLOR_CONTRAST_STATS_ERROR', (error as Error).message)
+    sendErrorResponse(sendResponse, 'COLOR_CONTRAST_STATS_ERROR', (error as Error).message, error)
   }
 }
 
 // Handle skip link generation requests
 async function handleGenerateSkipLinksRequest(
-  _message: any,
-  sendResponse: (response: any) => void
+  _message: unknown,
+  sendResponse: (response: SuccessResponse | ErrorResponse) => void
 ): Promise<void> {
   try {
     console.log('Content script received skip link generation request')
@@ -1291,72 +1344,84 @@ async function handleGenerateSkipLinksRequest(
     const skipLinks = await skipLinkGenerator.generateSkipLinkStructure()
     const focusResults = await skipLinkGenerator.ensureFocusManagement()
 
-    const response = {
-      type: 'SKIP_LINK_GENERATION_RESULT',
-      opportunities,
-      skipLinks,
-      focusResults,
-      stats: skipLinkGenerator.getStats(),
-      success: true,
+    const response: SuccessResponse = {
+      type: 'SUCCESS',
+      data: {
+        type: 'SKIP_LINK_GENERATION_RESULT',
+        opportunities,
+        skipLinks,
+        focusResults,
+        stats: skipLinkGenerator.getStats(),
+        success: true,
+        timestamp: Date.now()
+      },
       timestamp: Date.now()
     }
 
     sendResponse(response)
   } catch (error) {
     console.error('Error generating skip links:', error)
-    sendErrorResponse(sendResponse, 'SKIP_LINK_GENERATION_ERROR', (error as Error).message)
+    sendErrorResponse(sendResponse, 'SKIP_LINK_GENERATION_ERROR', (error as Error).message, error)
   }
 }
 
 // Handle skip link statistics requests
-function handleGetSkipLinkStats(sendResponse: (response: any) => void): void {
+function handleGetSkipLinkStats(sendResponse: (response: SuccessResponse | ErrorResponse) => void): void {
   try {
     const stats = skipLinkGenerator.getStats()
 
-    const response = {
-      type: 'SKIP_LINK_STATS',
-      stats,
-      success: true,
+    const response: SuccessResponse = {
+      type: 'SUCCESS',
+      data: {
+        type: 'SKIP_LINK_STATS',
+        stats,
+        success: true,
+        timestamp: Date.now()
+      },
       timestamp: Date.now()
     }
 
     sendResponse(response)
   } catch (error) {
     console.error('Error getting skip link stats:', error)
-    sendErrorResponse(sendResponse, 'SKIP_LINK_STATS_ERROR', (error as Error).message)
+    sendErrorResponse(sendResponse, 'SKIP_LINK_STATS_ERROR', (error as Error).message, error)
   }
 }
 
 /**
  * Handle heading analysis requests
  */
-function handleGetHeadingAnalysis(sendResponse: (response: any) => void): void {
+function handleGetHeadingAnalysis(sendResponse: (response: SuccessResponse | ErrorResponse) => void): void {
   try {
     // Get current heading analysis from cache or generate new one
     const analysis = headingAnalyzer.analyzeHeadingStructure()
 
-    analysis.then(result => {
-      const response = {
-        type: 'HEADING_ANALYSIS_RESULT',
-        analysis: result,
-        stats: headingAnalyzer.getAnalysisStats(),
-        success: true,
+    void analysis.then(result => {
+      const response: SuccessResponse = {
+        type: 'SUCCESS',
+        data: {
+          type: 'HEADING_ANALYSIS_RESULT',
+          analysis: result,
+          stats: headingAnalyzer.getAnalysisStats(),
+          success: true,
+          timestamp: Date.now()
+        },
         timestamp: Date.now()
       }
       sendResponse(response)
     }).catch(error => {
-      sendErrorResponse(sendResponse, 'HEADING_ANALYSIS_ERROR', (error as Error).message)
+      sendErrorResponse(sendResponse, 'HEADING_ANALYSIS_ERROR', (error as Error).message, error)
     })
   } catch (error) {
     console.error('Error getting heading analysis:', error)
-    sendErrorResponse(sendResponse, 'HEADING_ANALYSIS_ERROR', (error as Error).message)
+    sendErrorResponse(sendResponse, 'HEADING_ANALYSIS_ERROR', (error as Error).message, error)
   }
 }
 
 /**
  * Apply heading remediations to improve structure
  */
-async function applyHeadingRemediations(remediations: any[]): Promise<any[]> {
+async function applyHeadingRemediations(remediations: HeadingRemediation[]): Promise<Array<{success: boolean; error?: string; action: string; xpath?: string; suggestedLevel?: number; remediationDetails?: HeadingRemediation}>> {
   const results: any[] = []
 
   for (let i = 0; i < remediations.length; i++) {
@@ -1394,7 +1459,7 @@ async function applyHeadingRemediations(remediations: any[]): Promise<any[]> {
 /**
  * Apply a single heading remediation
  */
-async function applySingleHeadingRemediation(remediation: any): Promise<any> {
+async function applySingleHeadingRemediation(remediation: HeadingRemediation): Promise<{success: boolean; error?: string; action: string; xpath?: string; suggestedLevel?: number; remediationDetails?: HeadingRemediation; oldElement?: Element | {tagName: string; className: string}; newElement?: Element; elementInfo?: any}> {
   const { action, element, xpath, suggestedLevel, suggestedContent, ariaEnhancement } = remediation
 
   try {
@@ -1402,7 +1467,8 @@ async function applySingleHeadingRemediation(remediation: any): Promise<any> {
     let targetElement = null
 
     if (xpath) {
-      targetElement = document.evaluate(xpath, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null).singleNodeValue as Element
+      const xpathResult = document.evaluate(xpath, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null).singleNodeValue
+      targetElement = xpathResult as Element | null
     }
 
     // Fallback to direct element reference if XPath fails and element exists
@@ -1471,7 +1537,7 @@ async function applySingleHeadingRemediation(remediation: any): Promise<any> {
 /**
  * Insert a new heading element
  */
-  async function insertHeadingElement(remediation: any): Promise<any> {
+  async function insertHeadingElement(remediation: HeadingRemediation): Promise<{success: boolean; error?: string; action: string; xpath?: string; suggestedLevel?: number; suggestedContent?: string; element?: Element}> {
   const { xpath, suggestedLevel, suggestedContent } = remediation
 
   try {
@@ -1479,7 +1545,7 @@ async function applySingleHeadingRemediation(remediation: any): Promise<any> {
     let insertionPoint = null
 
     if (xpath) {
-      insertionPoint = document.evaluate(xpath, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null).singleNodeValue
+      insertionPoint = document.evaluate(xpath, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null).singleNodeValue as Element | null
     }
 
     // If XPath fails, try to find a reasonable insertion point
@@ -1498,10 +1564,10 @@ async function applySingleHeadingRemediation(remediation: any): Promise<any> {
       throw new Error(`Could not find valid insertion point for: ${xpath}`)
     }
 
-    console.log(`📍 Inserting H${suggestedLevel} before:`, (insertionPoint as Element).tagName)
+    console.log(`📍 Inserting H${suggestedLevel} before:`, (insertionPoint).tagName)
 
     // Create new heading element
-    const heading = document.createElement(`h${suggestedLevel}`)
+    const heading: HTMLElement = document.createElement(`h${suggestedLevel}`)
     heading.textContent = suggestedContent || `Section ${suggestedLevel} Heading`
 
     // Insert before the insertion point
@@ -1535,7 +1601,7 @@ async function applySingleHeadingRemediation(remediation: any): Promise<any> {
 /**
  * Replace existing element with heading
  */
-  async function replaceHeadingElement(element: Element, suggestedLevel: number, suggestedContent?: string): Promise<any> {
+  async function replaceHeadingElement(element: Element, suggestedLevel: number, suggestedContent?: string): Promise<{success: boolean; action: string; oldElement: Element; newElement: Element; suggestedLevel: number; suggestedContent?: string}> {
   const newHeading = document.createElement(`h${suggestedLevel}`)
   newHeading.textContent = suggestedContent || element.textContent || `Heading Level ${suggestedLevel}`
 
@@ -1555,11 +1621,11 @@ async function applySingleHeadingRemediation(remediation: any): Promise<any> {
  * Convert element to semantic heading
  */
   async function convertToHeadingElement(
-  element: Element,
-  suggestedLevel: number,
-  suggestedContent?: string,
-  ariaEnhancement?: any
-): Promise<any> {
+   element: Element,
+   suggestedLevel: number,
+   suggestedContent?: string,
+   ariaEnhancement?: {role?: string; ariaLevel?: number; ariaLabel?: string; additionalAttributes?: Record<string, string>}
+ ): Promise<{success: boolean; error?: string; action: string; suggestedLevel: number; suggestedContent?: string; ariaEnhancement?: any; oldElement?: {tagName: string; className: string}; newElement?: Element; elementInfo?: any}> {
   try {
     console.log(`🔄 Converting element to H${suggestedLevel}:`, {
       providedElement: element?.tagName,
@@ -1651,7 +1717,7 @@ async function applySingleHeadingRemediation(remediation: any): Promise<any> {
 /**
  * Enhance existing heading with ARIA attributes
  */
- async function enhanceHeadingElement(element: Element, ariaEnhancement?: any): Promise<any> {
+  async function enhanceHeadingElement(element: Element, ariaEnhancement?: {role?: string; ariaLevel?: number; ariaLabel?: string; additionalAttributes?: Record<string, string>}): Promise<{success: boolean; action: string; element: Element; ariaEnhancement?: {role?: string; ariaLevel?: number; ariaLabel?: string; additionalAttributes?: Record<string, string>}}> {
   if (!ariaEnhancement) {
     throw new Error('No ARIA enhancement provided')
   }
@@ -1684,10 +1750,10 @@ async function applySingleHeadingRemediation(remediation: any): Promise<any> {
 
 // Helper function to send error responses
 function sendErrorResponse(
-  sendResponse: (response: any) => void,
+  sendResponse: (response: ErrorResponse) => void,
   code: string,
   message: string,
-  details?: any
+  details?: unknown
 ): void {
   const errorResponse: ErrorResponse = {
     type: 'ERROR',

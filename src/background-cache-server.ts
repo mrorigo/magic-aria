@@ -71,7 +71,7 @@ export class PersistentCacheServer {
   /**
    * Initialize the cache server and start maintenance timers
    */
-  async initialize(): Promise<void> {
+  async initialize() {
     if (this.isInitialized) {
       return
     }
@@ -553,48 +553,45 @@ export class PersistentCacheServer {
    * Start the cleanup timer
    */
   private startCleanupTimer(): void {
-     // eslint-disable-next-line @typescript-eslint/no-misused-promises, @typescript-eslint/no-unsafe-assignment
-     this.cleanupTimer = setInterval(async () => {
-       try {
-         await this.performCleanup()
-       } catch (error) {
-         console.error(`Error in cleanup timer:`, error)
-       }
-     }, this.config.cleanupInterval) as any
+    this.cleanupTimer = setInterval(async () => {
+      try {
+        await this.performCleanup()
+      } catch (error) {
+        console.error(`Error in cleanup timer:`, error)
+      }
+    }, this.config.cleanupInterval) as unknown as number
 
-     console.log(`🕒 Cleanup timer started (interval: ${this.config.cleanupInterval}ms)`)
-   }
+    console.log(`🕒 Cleanup timer started (interval: ${this.config.cleanupInterval}ms)`)
+  }
 
   /**
    * Start the quota monitoring timer
    */
   private startQuotaTimer(): void {
-     // eslint-disable-next-line @typescript-eslint/no-misused-promises, @typescript-eslint/no-unsafe-assignment
-     this.quotaTimer = setInterval(async () => {
-       try {
-         const quota = await this.getStorageQuota()
+    this.quotaTimer = setInterval(async () => {
+      try {
+        const quota = await this.getStorageQuota()
 
-         if (quota.usagePercentage > 80) {
-           console.warn(`⚠️ Storage usage at ${Math.round(quota.usagePercentage)}%`)
-         }
+        if (quota.usagePercentage > 80) {
+          console.warn(`⚠️ Storage usage at ${Math.round(quota.usagePercentage)}%`)
+        }
 
-         if (quota.usagePercentage > 95) {
-           console.error(`🚨 Storage usage critical at ${Math.round(quota.usagePercentage)}%`)
-         }
-       } catch (error) {
-         console.error(`Error in quota timer:`, error)
-       }
-     }, this.config.quotaCheckInterval) as any
+        if (quota.usagePercentage > 95) {
+          console.error(`🚨 Storage usage critical at ${Math.round(quota.usagePercentage)}%`)
+        }
+      } catch (error) {
+        console.error(`Error in quota timer:`, error)
+      }
+    }, this.config.quotaCheckInterval) as unknown as number
 
-     console.log(`📊 Quota monitoring timer started (interval: ${this.config.quotaCheckInterval}ms)`)
-   }
+    console.log(`📊 Quota monitoring timer started (interval: ${this.config.quotaCheckInterval}ms)`)
+  }
 
   /**
    * Schedule a quota check for immediate execution
    */
   private scheduleQuotaCheck(): void {
-    // eslint-disable-next-line @typescript-eslint/no-misused-promises
-    setTimeout(async () => {
+    void setTimeout(async () => {
       try {
         const quota = await this.getStorageQuota()
 

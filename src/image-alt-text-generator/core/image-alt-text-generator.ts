@@ -69,9 +69,9 @@ export class ImageAltTextGenerator {
 
     // Initialize infrastructure modules
     this.memoryManager = new MemoryManager(this.enhancedOptions)
-    this.errorHandler = new ErrorHandler(this.enhancedOptions.retryStrategies || [])
+    this.errorHandler = new ErrorHandler(this.enhancedOptions.retryStrategies ??  [])
     this.metricsCollector = new MetricsCollector()
-    this.logger = new Logger(this.enhancedOptions.enableEnhancedErrorHandling || false)
+    this.logger = new Logger(this.enhancedOptions.enableEnhancedErrorHandling ??  false)
 
     // Initialize cache
     this.cache = new ImageAwareCacheAdapter(this.enhancedOptions)
@@ -91,7 +91,9 @@ export class ImageAltTextGenerator {
    * Observe an image element for visibility tracking to prioritize processing.
    */
   public observeImage(imageElement: HTMLImageElement): void {
-    this.batchProcessor.observeImage(imageElement, this.observer!)
+    if (this.observer) {
+      this.batchProcessor.observeImage(imageElement, this.observer)
+    }
   }
 
   /**
@@ -163,12 +165,14 @@ export class ImageAltTextGenerator {
       }
 
       // Set up observers for all images to track visibility
-      this.batchProcessor.setupVisibilityTracking(imagesWithoutAlt, this.observer!)
+      if (this.observer) {
+        this.batchProcessor.setupVisibilityTracking(imagesWithoutAlt, this.observer)
+      }
 
       console.log(`🔍 Found ${imagesWithoutAlt.length} images missing alt text`)
 
       // Show some examples of images being processed
-      const exampleImages = imagesWithoutAlt.slice(0, 3).map(img => img.src || '[no src]').join(', ')
+      const exampleImages = imagesWithoutAlt.slice(0, 3).map(img => img.src ??  '[no src]').join(', ')
       console.log(`📷 Example images: ${exampleImages}${imagesWithoutAlt.length > 3 ? '...' : ''}`)
 
       // Convert to analysis requests with context
@@ -330,7 +334,7 @@ export class ImageAltTextGenerator {
     // Update aggregated metrics for all results
     results.forEach(result => {
       this.metricsCollector.recordProcessing({
-        imageSrc: result.element.src || 'unknown',
+        imageSrc: result.element.src ??  'unknown',
         processingMode: 'text-only', // Will be enhanced with actual mode detection
         processingTime: result.processingTime,
         cacheUsed: false,
@@ -356,7 +360,7 @@ export class ImageAltTextGenerator {
 
   resetMetrics(): void {
     this.metricsCollector.reset()
-    this.errorHandler = new ErrorHandler(this.enhancedOptions.retryStrategies || [])
+    this.errorHandler = new ErrorHandler(this.enhancedOptions.retryStrategies ??  [])
   }
 
   getMemoryUsage(): { cacheSize: number; imageHashCacheSize: number; blobCount: number } {
@@ -392,7 +396,9 @@ export class ImageAltTextGenerator {
   }
 
   public disconnectObserver(): void {
-    this.batchProcessor.disconnectObserver(this.observer!)
+    if (this.observer) {
+      this.batchProcessor.disconnectObserver(this.observer)
+    }
   }
 
   destroy(): void {

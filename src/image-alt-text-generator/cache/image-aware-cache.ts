@@ -45,9 +45,9 @@ export class ImageAwareCacheAdapter {
   async get(imageSrc: string, context: string, imageBlob?: Blob): Promise<ImageAwareCacheEntry | null> {
     console.log('🔍 [DEBUG] ImageAwareCacheAdapter.get called:', {
       imageSrc: imageSrc?.substring(0, 60),
-      contextLength: context?.length || 0,
+      contextLength: context?.length ?? 0,
       hasImageBlob: !!imageBlob,
-      imageBlobType: imageBlob ? Object.getPrototypeOf(imageBlob)?.constructor?.name || 'unknown' : 'no blob'
+      imageBlobType: imageBlob ? Object.getPrototypeOf(imageBlob)?.constructor?.name ?? 'unknown' : 'no blob'
     })
 
     const imageHash = imageBlob ? await this.getImageHash(imageBlob) : undefined
@@ -57,9 +57,9 @@ export class ImageAwareCacheAdapter {
   async set(imageSrc: string, context: string, entry: Omit<ImageAwareCacheEntry, 'timestamp' | 'expiresAt'>, imageBlob?: Blob): Promise<void> {
     console.log('🔍 [DEBUG] ImageAwareCacheAdapter.set called:', {
       imageSrc: imageSrc?.substring(0, 60),
-      contextLength: context?.length || 0,
+      contextLength: context?.length ?? 0,
       hasImageBlob: !!imageBlob,
-      imageBlobType: imageBlob ? Object.getPrototypeOf(imageBlob)?.constructor?.name || 'unknown' : 'no blob'
+      imageBlobType: imageBlob ? Object.getPrototypeOf(imageBlob)?.constructor?.name ?? 'unknown' : 'no blob'
     })
 
     const imageHash = imageBlob ? await this.getImageHash(imageBlob) : undefined
@@ -98,7 +98,7 @@ export class ImageAwareCacheAdapter {
     if (!(imageBlob instanceof Blob)) {
       console.error('❌ [DEBUG] getImageHash: imageBlob is not a Blob instance:', {
         actualType: typeof imageBlob,
-        constructor: imageBlob ? Object.getPrototypeOf(imageBlob)?.constructor?.name || 'unknown' : 'null/undefined'
+        constructor: imageBlob ? Object.getPrototypeOf(imageBlob)?.constructor?.name ?? 'unknown' : 'null/undefined'
       })
       return `fallback_${Date.now()}_not_blob_input`
     }
@@ -106,7 +106,8 @@ export class ImageAwareCacheAdapter {
     const key = `${imageBlob.size}_${imageBlob.type}_${Date.now()}`
 
     if (this.imageHashCache.has(key)) {
-      return this.imageHashCache.get(key)!
+      const hash = this.imageHashCache.get(key)
+      return hash ?? `fallback_${Date.now()}_no_hash`
     }
 
     // Generate SHA-256 hash of image content
@@ -121,7 +122,7 @@ export class ImageAwareCacheAdapter {
       // DIAGNOSTIC LOGGING: Validate blob object
       console.log('🔍 [DEBUG] generateImageContentHash called with:', {
         type: typeof imageBlob,
-        constructor: imageBlob ? Object.getPrototypeOf(imageBlob)?.constructor?.name || 'unknown' : 'null/undefined',
+        constructor: imageBlob ? Object.getPrototypeOf(imageBlob)?.constructor?.name ?? 'unknown' : 'null/undefined',
         isBlob: imageBlob instanceof Blob,
         hasArrayBuffer: typeof imageBlob?.arrayBuffer === 'function',
         size: imageBlob?.size,
@@ -138,8 +139,8 @@ export class ImageAwareCacheAdapter {
       if (!(imageBlob instanceof Blob)) {
         console.error('❌ [DEBUG] imageBlob is not a Blob instance:', {
           actualType: typeof imageBlob,
-          constructor: imageBlob ? Object.getPrototypeOf(imageBlob)?.constructor?.name || 'unknown' : 'null/undefined',
-          prototype: Object.getPrototypeOf(imageBlob)?.constructor?.name || 'unknown'
+          constructor: imageBlob ? Object.getPrototypeOf(imageBlob)?.constructor?.name ?? 'unknown' : 'null/undefined',
+          prototype: Object.getPrototypeOf(imageBlob)?.constructor?.name ?? 'unknown'
         })
         return `fallback_${Date.now()}_not_blob`
       }
@@ -155,7 +156,7 @@ export class ImageAwareCacheAdapter {
       const arrayBuffer = await imageBlob.arrayBuffer()
       console.log('✅ [DEBUG] Successfully got arrayBuffer, size:', arrayBuffer.byteLength)
 
-      const hashBuffer = await crypto.subtle.digest('SHA-256', arrayBuffer)
+      const hashBuffer = await globalThis.crypto.subtle.digest('SHA-256', arrayBuffer)
       const hashArray = Array.from(new Uint8Array(hashBuffer))
       const hash = hashArray.map(b => b.toString(16).padStart(2, '0')).join('')
       console.log('✅ [DEBUG] Generated hash:', hash.substring(0, 16))
@@ -167,7 +168,7 @@ export class ImageAwareCacheAdapter {
         blobInfo: imageBlob ? {
           size: imageBlob.size,
           type: imageBlob.type,
-          constructor: imageBlob ? Object.getPrototypeOf(imageBlob)?.constructor?.name || 'unknown' : 'null/undefined'
+          constructor: imageBlob ? Object.getPrototypeOf(imageBlob)?.constructor?.name ?? 'unknown' : 'null/undefined'
         } : 'null/undefined'
       })
       const errorMessage = error instanceof Error ? error.message : String(error)

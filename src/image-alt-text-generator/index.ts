@@ -52,7 +52,7 @@ if (typeof window !== 'undefined') {
       }
 
       // Test image availability (simulate fetch attempt)
-      let hasImage = false
+      const hasImage = false
       console.log('🧪 Image availability:', hasImage)
 
       // Test cache key generation

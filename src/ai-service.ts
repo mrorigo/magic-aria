@@ -75,14 +75,14 @@ export class AIService implements IAIService {
   private sessions = new Map<string, AISession>();
   private sessionCounter = 0;
   private initializationPromise?: Promise<boolean>;
-  private idleDownloadTimer?: NodeJS.Timeout | number;
+  private idleDownloadTimer?: ReturnType<typeof setTimeout>;
 
   constructor(options: AIServiceOptions = {}) {
     this.config = { ...DEFAULT_CONFIG, ...options.config };
     console.log('AIService initialized with config:', this.config);
 
     if (options.autoInitialize) {
-      this.initialize().catch(error => {
+      void this.initialize().catch(error => {
         console.error('Failed to auto-initialize AI service:', error);
       });
     }
@@ -225,7 +225,7 @@ export class AIService implements IAIService {
 
       const session = await globalThis.LanguageModel.create({
         monitor: (m: any) => {
-          m.addEventListener('downloadprogress', (e: { loaded: number }) => {
+          m?.addEventListener?.('downloadprogress', (e: { loaded: number }) => {
             console.log(`Model download progress: ${Math.round(e.loaded * 100)}%`);
           });
         }
@@ -309,7 +309,7 @@ export class AIService implements IAIService {
         },
         promptStreaming: async function* (input: string | PromptMessage[], options?: PromptOptions): AsyncIterable<string> {
           session.lastUsed = Date.now();
-          const stream = nativeSession.promptStreaming(input, options);
+          const stream = await nativeSession.promptStreaming(input, options);
 
           for await (const chunk of stream) {
             yield chunk;
@@ -415,8 +415,12 @@ export class AIService implements IAIService {
        console.log('🖼️   Text messages:', promptMessages.filter(m => typeof m.content === 'string').length)
        console.log('🖼️   Image messages:', promptMessages.filter(m => m.content instanceof Blob).length)
 
+       if (!activeSession) {
+         throw new Error('No active session available for multimodal generation')
+       }
+
        const response = await this.executeWithRetry(() =>
-         activeSession!.prompt(promptMessages)
+         (activeSession as AISession).prompt(promptMessages)
        )
 
        const processingTime = performance.now() - startTime
@@ -447,7 +451,7 @@ export class AIService implements IAIService {
        console.error('🖼️ 💥 ERROR DETAILS:')
        console.error('🖼️   ⏱️  Failed after:', processingTime.toFixed(2), 'ms')
        console.error('🖼️   📝 Prompt length:', prompt.length, 'characters')
-       console.error('🖼️   🖼️  Images count:', images?.length || 0)
+       console.error('🖼️   🖼️  Images count:', images?.length ?? 0)
        console.error('🖼️   💥 Full error object:', error)
        console.error('🖼️ 📝 PROMPT THAT CAUSED FAILURE:')
        console.error('🖼️ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
@@ -506,8 +510,13 @@ export class AIService implements IAIService {
        }
 
        console.log('🧠 📤 SENDING PROMPT TO LANGUAGE MODEL...')
+
+       if (!activeSession) {
+         throw new Error('No active session available for text generation')
+       }
+
        const response = await this.executeWithRetry(() =>
-         activeSession!.prompt(prompt)
+         (activeSession as AISession).prompt(prompt)
        )
 
        const processingTime = performance.now() - startTime
@@ -639,7 +648,7 @@ export class AIService implements IAIService {
    * Execute operation with retry logic
    */
   private async executeWithRetry<T>(operation: () => Promise<T>): Promise<T> {
-    let lastError: Error;
+    let lastError: Error | undefined;
 
     for (let attempt = 1; attempt <= this.config.maxRetries; attempt++) {
       try {
@@ -659,7 +668,11 @@ export class AIService implements IAIService {
       }
     }
 
-    throw lastError!;
+    if (lastError) {
+      throw lastError;
+    } else {
+      throw new Error('Maximum retry attempts exceeded');
+    }
   }
 
   /**
@@ -737,7 +750,7 @@ export class AIService implements IAIService {
       })
     );
 
-    await Promise.all(destroyPromises);
+    await Promise.all(destroyPromises.map(promise => promise));
     this.sessions.clear();
 
     this.isInitialized = false;
@@ -777,7 +790,7 @@ Provide structured, technical recommendations that developers can implement dire
         role: 'user',
         content: `Analyze these HTML elements for accessibility issues and provide remediation suggestions:
 
-Context: ${context || 'General web page analysis'}
+Context: ${context ?? 'General web page analysis'}
 
 Elements to analyze:
 ${JSON.stringify(elements, null, 2)}

@@ -14,20 +14,19 @@ import type {
   FocusRemediation
 } from './types.js'
 
-import { PersistentCacheAdapter } from './persistent-cache-adapter.js'
+import { PersistentCache } from './persistent-cache-client.js'
 
-// Use persistent cache adapter type alias for backward compatibility
-type FocusManagementCache = PersistentCacheAdapter<FocusManagementCacheEntry>
+// Use persistent cache directly - no fallback mechanisms
+type FocusManagementCache = PersistentCache<FocusManagementCacheEntry>
 
 
 /**
  * Focus management analyzer for accessibility compliance
  */
 export class FocusManagementAnalyzer {
-  private cache: FocusManagementCache = new PersistentCacheAdapter<FocusManagementCacheEntry>(undefined, {
-    url: typeof window !== 'undefined' ? window.location.href : '',
-    analyzerType: 'focus-management-analyzer'
-  })
+  private cache: FocusManagementCache = new PersistentCache<FocusManagementCacheEntry>(
+    typeof window !== 'undefined' ? window.location.href : ''
+  )
   private stats: FocusManagementProcessingStats = {
     totalProcessed: 0,
     cacheHits: 0,
@@ -45,21 +44,20 @@ export class FocusManagementAnalyzer {
   }
 
   /**
-    * Get cache statistics for debugging
-    */
-   getCacheStats(): { size: number; entries: string[] } {
-     const stats = this.cache.getStatsSync()
-     const keys = this.cache.getKeysSync()
-     return {
-       size: stats.size,
-       entries: keys.slice(0, 10) // First 10 keys
-     }
-   }
+     * Get cache statistics for debugging
+     */
+    async getCacheStats(): Promise<{ size: number; entries: string[] }> {
+      const stats = await this.cache.getStats()
+      return {
+        size: stats.size,
+        entries: [] // PersistentCache doesn't expose keys for security
+      }
+    }
 
   /**
     * Analyze tab order for accessibility issues
     */
-   async analyzeTabOrder(): Promise<TabOrderIssue[]> {
+   analyzeTabOrder(): TabOrderIssue[] {
      const issues: TabOrderIssue[] = []
 
      try {
@@ -348,8 +346,8 @@ export class FocusManagementAnalyzer {
   /**
    * Analyze tab order issues in focusable elements
    */
-  // @ts-ignore: Method may be used for future enhancements
-  private async analyzeTabOrderIssues(focusableElements: HTMLElement[]): Promise<TabOrderIssue[]> {
+  // @ts-expect-error: Method may be used for future enhancements
+  private analyzeTabOrderIssues(focusableElements: HTMLElement[]): TabOrderIssue[] {
     const issues: TabOrderIssue[] = []
 
     try {
@@ -579,7 +577,7 @@ export class FocusManagementAnalyzer {
   /**
    * Detect focus traps on the page
    */
-  async detectFocusTraps(): Promise<FocusTrapIssue[]> {
+  detectFocusTraps(): FocusTrapIssue[] {
     const issues: FocusTrapIssue[] = []
 
     try {
@@ -587,7 +585,7 @@ export class FocusManagementAnalyzer {
       const containers = this.findPotentialFocusTraps()
 
       for (const container of containers) {
-        const trapIssue = await this.analyzeFocusTrap(container)
+        const trapIssue = this.analyzeFocusTrap(container)
         if (trapIssue) {
           issues.push(trapIssue)
         }
@@ -628,7 +626,7 @@ export class FocusManagementAnalyzer {
   /**
    * Analyze focus trap issues in containers
    */
-  // @ts-ignore: Method may be used for future enhancements
+  // @ts-expect-error: Method may be used for future enhancements
   private async analyzeFocusTraps(containers: HTMLElement[]): Promise<FocusTrapIssue[]> {
     const issues: FocusTrapIssue[] = []
 
@@ -648,7 +646,7 @@ export class FocusManagementAnalyzer {
     return issues
   }
 
-  private async analyzeFocusTrap(container: HTMLElement): Promise<FocusTrapIssue | null> {
+  private analyzeFocusTrap(container: HTMLElement): FocusTrapIssue | null {
     try {
       const focusableElements = container.querySelectorAll(
         'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])'
@@ -713,7 +711,7 @@ export class FocusManagementAnalyzer {
   /**
    * Find focusable elements within a container
    */
-  // @ts-ignore: Method may be used for future enhancements
+  // @ts-expect-error: Method may be used for future enhancements
   private findFocusableElementsWithin(container: HTMLElement): HTMLElement[] {
     const focusableElements = this.findFocusableElements()
     return focusableElements.filter(el => container.contains(el))
@@ -722,7 +720,7 @@ export class FocusManagementAnalyzer {
   /**
    * Count exit points in a focus trap
    */
-  // @ts-ignore: Method may be used for future enhancements
+  // @ts-expect-error: Method may be used for future enhancements
   private countExitPoints(container: HTMLElement, trappedElements: HTMLElement[]): number {
     let exitPoints = 0
 
@@ -777,7 +775,7 @@ export class FocusManagementAnalyzer {
   /**
    * Validate focusable elements
    */
-  async validateFocusableElements(): Promise<FocusabilityIssue[]> {
+  validateFocusableElements(): FocusabilityIssue[] {
     const issues: FocusabilityIssue[] = []
 
     try {
@@ -847,12 +845,12 @@ export class FocusManagementAnalyzer {
   /**
    * Generate focus remediations
    */
-  async generateFocusRemediations(): Promise<FocusRemediation[]> {
+  generateFocusRemediations(): FocusRemediation[] {
     const remediations: FocusRemediation[] = []
 
     try {
       // Generate tab order remediations
-      const tabOrderIssues = await this.analyzeTabOrder()
+      const tabOrderIssues = this.analyzeTabOrder()
       for (const issue of tabOrderIssues) {
         const remediation = this.generateTabOrderRemediation(issue)
         if (remediation) {
@@ -861,7 +859,7 @@ export class FocusManagementAnalyzer {
       }
 
       // Generate focus trap remediations
-      const focusTrapIssues = await this.detectFocusTraps()
+      const focusTrapIssues = this.detectFocusTraps()
       for (const issue of focusTrapIssues) {
         const trapRemediation = this.generateFocusTrapRemediation(issue)
         if (trapRemediation) {
@@ -973,7 +971,7 @@ document.addEventListener('keydown', function(e) {
   /**
    * Generate page-level cache key
    */
-  // @ts-ignore: Method may be used for future enhancements
+  // @ts-expect-error: Method may be used for future enhancements
   private generatePageCacheKey(): string {
     const url = window.location.href
     const timestamp = Math.floor(Date.now() / (1000 * 60 * 60)) // Hour-based cache
@@ -983,7 +981,7 @@ document.addEventListener('keydown', function(e) {
   /**
    * Update average processing time
    */
-  // @ts-ignore: Method may be used for future enhancements
+  // @ts-expect-error: Method may be used for future enhancements
   private updateAverageProcessingTime(): void {
     if (this.processingTimes.length > 0) {
       this.stats.averageProcessingTime =
@@ -1006,8 +1004,8 @@ document.addEventListener('keydown', function(e) {
   /**
    * Clear cache and reset statistics
    */
-  clearCache(): void {
-    this.cache.clearSync()
+  async clearCache(): Promise<void> {
+    await this.cache.clear()
     this.stats = {
       totalProcessed: 0,
       cacheHits: 0,
@@ -1024,7 +1022,7 @@ document.addEventListener('keydown', function(e) {
   /**
    * Validate the focus management analyzer configuration and dependencies
    */
-  validate(): { isValid: boolean; errors: string[]; warnings: string[] } {
+  async validate(): Promise<{ isValid: boolean; errors: string[]; warnings: string[] }> {
     const errors: string[] = []
     const warnings: string[] = []
 
@@ -1041,12 +1039,15 @@ document.addEventListener('keydown', function(e) {
 
       // Validate cache functionality
       try {
-        this.cache.get('test-key')
-        this.cache.set('test-key', {
+        await this.cache.get('test-key')
+        await this.cache.set('test-key', {
           tabOrderAnalysis: [],
           focusTrapAnalysis: [],
           url: 'test-url',
-          elementCount: 0
+          elementCount: 0,
+          timestamp: Date.now(),
+          expiresAt: Date.now() + 86400000, // 24 hours
+          domain: 'test-domain'
         })
       } catch (cacheError) {
         errors.push(`Cache functionality failed: ${cacheError instanceof Error ? cacheError.message : 'Unknown error'}`)
@@ -1077,7 +1078,7 @@ document.addEventListener('keydown', function(e) {
   /**
    * Get system health status
    */
-  getHealthStatus(): {
+  async getHealthStatus(): Promise<{
     status: 'healthy' | 'degraded' | 'unhealthy'
     details: {
       cacheWorking: boolean
@@ -1085,8 +1086,8 @@ document.addEventListener('keydown', function(e) {
       errorRate: number
       averageResponseTime: number
     }
-  } {
-    const validation = this.validate()
+  }> {
+    const validation = await this.validate()
     const errorRate = this.stats.totalProcessed > 0 ?
       this.stats.errors / this.stats.totalProcessed : 0
 
@@ -1115,20 +1116,28 @@ export const focusManagementAnalyzer = new FocusManagementAnalyzer()
 
 // Make debug functions available globally for testing
 if (typeof window !== 'undefined') {
-  (window as any).debugFocusCache = () => {
+  (window as any).debugFocusCache = async () => {
     console.log('🔧 FOCUS MANAGEMENT CACHE DEBUG FUNCTIONS:')
-    console.log('  window.focusManagementAnalyzer.getCacheStats() - Show cache statistics')
-    console.log('  window.focusManagementAnalyzer.clearCache() - Clear all cached analyses')
-    console.log('  window.debugFocusKeys() - Show current cache keys')
+    console.log('  await window.focusManagementAnalyzer.getCacheStats() - Show cache statistics')
+    console.log('  await window.focusManagementAnalyzer.clearCache() - Clear all cached analyses')
+    console.log('  Note: PersistentCache doesn\'t expose keys for security reasons')
 
-    const stats = focusManagementAnalyzer.getCacheStats()
-    console.log('📊 Current cache stats:', stats)
+    try {
+      const stats = await focusManagementAnalyzer.getCacheStats()
+      console.log('📊 Current cache stats:', stats)
+    } catch (error) {
+      console.error('Error getting cache stats:', error)
+    }
   }
 
-  (window as any).debugFocusKeys = () => {
-    const stats = focusManagementAnalyzer.getCacheStats()
-    console.log('🔑 Current cache keys:', stats.entries)
-    console.log('📊 Cache size:', stats.size)
+  (window as any).debugFocusKeys = async () => {
+    try {
+      const stats = await focusManagementAnalyzer.getCacheStats()
+      console.log('📊 Cache size:', stats.size)
+      console.log('🔑 Note: Keys not available in PersistentCache for security')
+    } catch (error) {
+      console.error('Error getting cache keys:', error)
+    }
   }
 
   console.log('🔧 Debug functions loaded:')

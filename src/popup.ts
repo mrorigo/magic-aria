@@ -413,8 +413,10 @@ document.addEventListener('DOMContentLoaded', () => {
     if (popupState.masterEnabled !== undefined) {
       const masterEnabled = popupState.masterEnabled
       masterToggle.className = `button toggle-button ${masterEnabled ? 'enabled' : 'disabled'}`
-      masterToggle.querySelector('.toggle-text')!.textContent =
-        masterEnabled ? 'Disable Globally' : 'Enable Globally'
+      const masterToggleText = masterToggle.querySelector('.toggle-text')
+      if (masterToggleText) {
+        masterToggleText.textContent = masterEnabled ? 'Disable Globally' : 'Enable Globally'
+      }
       masterStatus.textContent = masterEnabled ? 'ON' : 'OFF'
       masterStatus.className = `status-indicator ${masterEnabled ? 'enabled' : 'disabled'}`
     }
@@ -422,8 +424,10 @@ document.addEventListener('DOMContentLoaded', () => {
     if (popupState.domainEnabled !== undefined) {
       const domainEnabled = popupState.domainEnabled
       domainToggle.className = `button toggle-button ${domainEnabled ? 'enabled' : 'disabled'}`
-      domainToggle.querySelector('.toggle-text')!.textContent =
-        domainEnabled ? 'Disable for Domain' : 'Enable for Domain'
+      const domainToggleText = domainToggle.querySelector('.toggle-text')
+      if (domainToggleText) {
+        domainToggleText.textContent = domainEnabled ? 'Disable for Domain' : 'Enable for Domain'
+      }
       domainStatus.textContent = domainEnabled ? 'ON' : 'OFF'
       domainStatus.className = `status-indicator ${domainEnabled ? 'enabled' : 'disabled'}`
     }
@@ -433,8 +437,10 @@ document.addEventListener('DOMContentLoaded', () => {
     if (popupState.autoScanEnabled !== undefined) {
       const autoScanEnabled = popupState.autoScanEnabled
       autoScanToggle.className = `button toggle-button ${autoScanEnabled ? 'enabled' : 'disabled'}`
-      autoScanToggle.querySelector('.toggle-text')!.textContent =
-        autoScanEnabled ? 'Disable Auto-Scan' : 'Enable Auto-Scan'
+      const autoScanToggleText = autoScanToggle.querySelector('.toggle-text')
+      if (autoScanToggleText) {
+        autoScanToggleText.textContent = autoScanEnabled ? 'Disable Auto-Scan' : 'Enable Auto-Scan'
+      }
       autoScanStatus.textContent = autoScanEnabled ? 'ON' : 'OFF'
       autoScanStatus.className = `status-indicator ${autoScanEnabled ? 'enabled' : 'disabled'}`
     }

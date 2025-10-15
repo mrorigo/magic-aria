@@ -394,7 +394,7 @@ class MockTabs implements MockChromeTabs {
     const idsToRemove = Array.isArray(tabIds) ? tabIds : [tabIds]
 
     idsToRemove.forEach(tabId => {
-      // @ts-ignore - tab variable is used for error checking but not in the return value
+      // @ts-expect-error - tab variable is used for error checking but not in the return value
       const tab = this.tabs.get(tabId)
       this.tabs.delete(tabId)
 
@@ -460,7 +460,7 @@ class MockTabs implements MockChromeTabs {
 class MockAction implements MockChromeAction {
   private badgeText = ''
   private badgeColor = [0, 0, 0, 255]
-  // @ts-ignore - iconPath is used in setIcon method
+  // @ts-expect-error - iconPath is used in setIcon method
   private iconPath = ''
   private clickListeners = new Set<(tab: any) => void>()
 

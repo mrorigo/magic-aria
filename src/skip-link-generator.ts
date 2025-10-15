@@ -11,10 +11,10 @@ import type {
   SkipLinkProcessingStats
 } from './types.js'
 
-import { PersistentCacheAdapter } from './persistent-cache-adapter.js'
+import { PersistentCache } from './persistent-cache-client.js'
 
-// Use persistent cache adapter type alias for backward compatibility
-type SkipLinkCache = PersistentCacheAdapter<SkipLinkCacheEntry>
+// Use persistent cache directly - no fallback mechanisms
+type SkipLinkCache = PersistentCache<SkipLinkCacheEntry>
 
 // Focus management result interface
 interface FocusManagementResult {
@@ -29,10 +29,9 @@ interface FocusManagementResult {
  * Skip link generator for enhanced keyboard navigation
  */
 export class SkipLinkGenerator {
-  private cache: SkipLinkCache = new PersistentCacheAdapter<SkipLinkCacheEntry>(undefined, {
-    url: typeof window !== 'undefined' ? window.location.href : '',
-    analyzerType: 'skip-link-generator'
-  })
+  private cache: SkipLinkCache = new PersistentCache<SkipLinkCacheEntry>(
+    typeof window !== 'undefined' ? window.location.href : ''
+  )
   private stats: SkipLinkProcessingStats = {
     totalProcessed: 0,
     cacheHits: 0,
@@ -55,16 +54,15 @@ export class SkipLinkGenerator {
   }
 
   /**
-    * Get cache statistics for debugging
-    */
-   getCacheStats(): { size: number; entries: string[] } {
-     const stats = this.cache.getStatsSync()
-     const keys = this.cache.getKeysSync()
-     return {
-       size: stats.size,
-       entries: keys.slice(0, 10) // First 10 keys
-     }
-   }
+     * Get cache statistics for debugging
+     */
+    async getCacheStats(): Promise<{ size: number; entries: string[] }> {
+      const stats = await this.cache.getStats()
+      return {
+        size: stats.size,
+        entries: [] // PersistentCache doesn't expose keys for security
+      }
+    }
 
   /**
    * Detect missing skip links on the current page
@@ -77,7 +75,7 @@ export class SkipLinkGenerator {
 
       // Generate cache key for page analysis
       const cacheKey = this.generatePageCacheKey()
-      const cached = this.cache.getSync(cacheKey)
+      const cached = await this.cache.get(cacheKey)
 
       if (cached?.opportunities) {
         console.log('🎯 CACHE HIT! Using cached skip link analysis')
@@ -91,11 +89,14 @@ export class SkipLinkGenerator {
       console.log(`✅ SkipLinkGenerator: Found ${opportunities.length} skip link opportunities`)
 
       // Cache the results
-       void this.cache.set(cacheKey, {
+      await this.cache.set(cacheKey, {
         opportunities,
         skipLinks: [],
         url: window.location.href,
-        hasMainContent: this.hasMainContent()
+        hasMainContent: this.hasMainContent(),
+        timestamp: Date.now(),
+        expiresAt: Date.now() + 86400000, // 24 hours
+        domain: window.location.hostname
       })
 
       const processingTime = performance.now() - startTime
@@ -192,7 +193,7 @@ export class SkipLinkGenerator {
    */
   private generateSkipLinkImplementation(opportunity: SkipLinkOpportunity): string {
     return `<!-- Skip link implementation -->
-<a href="#${opportunity.targetElement.id || 'main'}" class="skip-link">
+<a href="#${opportunity.targetElement.id ?? 'main'}" class="skip-link">
   ${opportunity.suggestedText}
 </a>
 
@@ -682,7 +683,7 @@ export class SkipLinkGenerator {
    * Check if element has substantial content
    */
   private hasSubstantialContent(element: Element): boolean {
-    const textLength = element.textContent?.trim().length || 0
+    const textLength = element.textContent?.trim().length ?? 0
     const rect = element.getBoundingClientRect()
 
     // Consider element substantial if it has lots of text or takes up significant viewport space
@@ -695,7 +696,7 @@ export class SkipLinkGenerator {
    */
  private isSubstantialNavigation(nav: Element): boolean {
    const linkCount = nav.querySelectorAll('a').length
-   const textLength = nav.textContent?.trim().length || 0
+   const textLength = nav.textContent?.trim().length ?? 0
 
    // Consider navigation substantial if it has many links or lots of text
    return linkCount >= 3 || textLength >= 100
@@ -741,8 +742,8 @@ export class SkipLinkGenerator {
   /**
    * Clear cache and reset statistics
    */
-  clearCache(): void {
-    this.cache.clearSync()
+  async clearCache(): Promise<void> {
+    await this.cache.clear()
     this.stats = {
       totalProcessed: 0,
       cacheHits: 0,
@@ -763,7 +764,7 @@ export class SkipLinkGenerator {
   /**
    * Validate the skip link generator configuration and dependencies
    */
-  validate(): { isValid: boolean; errors: string[]; warnings: string[] } {
+  async validate(): Promise<{ isValid: boolean; errors: string[]; warnings: string[] }> {
     const errors: string[] = []
     const warnings: string[] = []
 
@@ -780,12 +781,15 @@ export class SkipLinkGenerator {
 
       // Validate cache functionality
        try {
-         void this.cache.get('test-key')
-         void this.cache.set('test-key', {
+         await this.cache.get('test-key')
+         await this.cache.set('test-key', {
           opportunities: [],
           skipLinks: [],
           url: 'test-url',
-          hasMainContent: false
+          hasMainContent: false,
+          timestamp: Date.now(),
+          expiresAt: Date.now() + 86400000, // 24 hours
+          domain: 'test-domain'
         })
       } catch (cacheError) {
         errors.push(`Cache functionality failed: ${cacheError instanceof Error ? cacheError.message : 'Unknown error'}`)
@@ -816,7 +820,7 @@ export class SkipLinkGenerator {
   /**
    * Get system health status
    */
-  getHealthStatus(): {
+  async getHealthStatus(): Promise<{
     status: 'healthy' | 'degraded' | 'unhealthy'
     details: {
       cacheWorking: boolean
@@ -824,8 +828,8 @@ export class SkipLinkGenerator {
       errorRate: number
       averageResponseTime: number
     }
-  } {
-    const validation = this.validate()
+  }> {
+    const validation = await this.validate()
     const errorRate = this.stats.totalProcessed > 0 ?
       this.stats.errors / this.stats.totalProcessed : 0
 
@@ -854,20 +858,28 @@ export const skipLinkGenerator = new SkipLinkGenerator()
 
 // Make debug functions available globally for testing
 if (typeof window !== 'undefined') {
-  (window as any).debugSkipLinkCache = () => {
+  (window as any).debugSkipLinkCache = async () => {
     console.log('🔧 SKIP LINK CACHE DEBUG FUNCTIONS:')
-    console.log('  window.skipLinkGenerator.getCacheStats() - Show cache statistics')
-    console.log('  window.skipLinkGenerator.clearCache() - Clear all cached analyses')
-    console.log('  window.debugSkipLinkKeys() - Show current cache keys')
+    console.log('  await window.skipLinkGenerator.getCacheStats() - Show cache statistics')
+    console.log('  await window.skipLinkGenerator.clearCache() - Clear all cached analyses')
+    console.log('  Note: PersistentCache doesn\'t expose keys for security reasons')
 
-    const stats = skipLinkGenerator.getCacheStats()
-    console.log('📊 Current cache stats:', stats)
+    try {
+      const stats = await skipLinkGenerator.getCacheStats()
+      console.log('📊 Current cache stats:', stats)
+    } catch (error) {
+      console.error('Error getting cache stats:', error)
+    }
   }
 
-  (window as any).debugSkipLinkKeys = () => {
-    const stats = skipLinkGenerator.getCacheStats()
-    console.log('🔑 Current cache keys:', stats.entries)
-    console.log('📊 Cache size:', stats.size)
+  (window as any).debugSkipLinkKeys = async () => {
+    try {
+      const stats = await skipLinkGenerator.getCacheStats()
+      console.log('📊 Cache size:', stats.size)
+      console.log('🔑 Note: Keys not available in PersistentCache for security')
+    } catch (error) {
+      console.error('Error getting cache keys:', error)
+    }
   }
 
   console.log('🔧 Debug functions loaded:')

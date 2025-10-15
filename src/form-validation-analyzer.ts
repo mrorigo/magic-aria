@@ -13,20 +13,19 @@ import type {
   FormValidationProcessingStats
 } from './types.js'
 
-import { PersistentCacheAdapter } from './persistent-cache-adapter.js'
+import { PersistentCache } from './persistent-cache-client.js'
 
-// Use persistent cache adapter type alias for backward compatibility
-type FormValidationCache = PersistentCacheAdapter<FormValidationCacheEntry>
+// Use persistent cache directly - no fallback mechanisms
+type FormValidationCache = PersistentCache<FormValidationCacheEntry>
 
 
 /**
  * Form validation analyzer for accessibility compliance
  */
 export class FormValidationAnalyzer {
-  private cache: FormValidationCache = new PersistentCacheAdapter<FormValidationCacheEntry>(undefined, {
-    url: typeof window !== 'undefined' ? window.location.href : '',
-    analyzerType: 'form-validation-analyzer'
-  })
+  private cache: FormValidationCache = new PersistentCache<FormValidationCacheEntry>(
+    typeof window !== 'undefined' ? window.location.href : ''
+  )
   private stats: FormValidationProcessingStats = {
     totalProcessed: 0,
     cacheHits: 0,
@@ -45,16 +44,15 @@ export class FormValidationAnalyzer {
   }
 
   /**
-    * Get cache statistics for debugging
-    */
-   getCacheStats(): { size: number; entries: string[] } {
-     const stats = this.cache.getStatsSync()
-     const keys = this.cache.getKeysSync()
-     return {
-       size: stats.size,
-       entries: keys.slice(0, 10) // First 10 keys
-     }
-   }
+     * Get cache statistics for debugging
+     */
+    async getCacheStats(): Promise<{ size: number; entries: string[] }> {
+      const stats = await this.cache.getStats()
+      return {
+        size: stats.size,
+        entries: [] // PersistentCache doesn't expose keys for security
+      }
+    }
 
   /**
    * Analyze error messages for accessibility issues
@@ -67,7 +65,7 @@ export class FormValidationAnalyzer {
 
       // Generate cache key for page analysis
       const cacheKey = this.generatePageCacheKey()
-      const cached = this.cache.getSync(cacheKey)
+      const cached = await this.cache.get(cacheKey)
 
       if (cached && cached.validationIssues) {
         console.log('🎯 CACHE HIT! Using cached validation analysis')
@@ -81,7 +79,7 @@ export class FormValidationAnalyzer {
       const forms = document.querySelectorAll('form')
 
       for (const form of forms) {
-        const formIssues = await this.analyzeFormErrors(form as HTMLFormElement)
+        const formIssues = await this.analyzeFormErrors(form)
         issues.push(...formIssues)
       }
 
@@ -132,7 +130,7 @@ export class FormValidationAnalyzer {
   /**
    * Analyze validation for a single input
    */
-  private async analyzeInputValidation(input: HTMLElement): Promise<ValidationIssue[]> {
+  private analyzeInputValidation(input: HTMLElement): ValidationIssue[] {
     const issues: ValidationIssue[] = []
 
     // Check for required fields without error messages
@@ -183,7 +181,7 @@ export class FormValidationAnalyzer {
 
     // Check for custom error span
     const errorSpan = input.parentElement?.querySelector('.error, .invalid-feedback, .error-message')
-    if (errorSpan && errorSpan.textContent?.trim()) {
+    if (errorSpan?.textContent?.trim()) {
       return null // Error message exists
     }
 
@@ -338,10 +336,10 @@ export class FormValidationAnalyzer {
    * Find all forms on the page
    */
   private findAllForms(): HTMLFormElement[] {
-    const forms = Array.from(document.querySelectorAll('form')) as HTMLFormElement[]
+    const forms = Array.from(document.querySelectorAll('form'))
 
     // Also look for form-like containers with inputs
-    const formLikeContainers = Array.from(document.querySelectorAll('[role="form"], .form-container')) as HTMLElement[]
+    const formLikeContainers = Array.from(document.querySelectorAll('[role="form"], .form-container'))
 
     const allForms = [...forms]
 
@@ -449,7 +447,7 @@ export class FormValidationAnalyzer {
   /**
    * Analyze error association for a single error element
    */
-  private async analyzeErrorAssociation(errorElement: HTMLElement): Promise<ErrorAssociationIssue | null> {
+  private analyzeErrorAssociation(errorElement: HTMLElement): ErrorAssociationIssue | null {
     try {
       // Check for aria-describedby associations
       const describedById = errorElement.id
@@ -622,10 +620,10 @@ export class FormValidationAnalyzer {
   }
 
   /**
-   * Clear cache and reset statistics
-   */
-  clearCache(): void {
-    this.cache.clearSync()
+    * Clear cache and reset statistics
+    */
+   async clearCache(): Promise<void> {
+     await this.cache.clear()
     this.stats = {
       totalProcessed: 0,
       cacheHits: 0,
@@ -649,7 +647,7 @@ export class FormValidationAnalyzer {
 
       // Generate cache key for page analysis
       const cacheKey = this.generatePageCacheKey()
-      const cached = this.cache.getSync(cacheKey)
+      const cached = await this.cache.get(cacheKey)
 
       if (cached && cached.timingIssues) {
         console.log('🎯 CACHE HIT! Using cached timing analysis')
@@ -662,7 +660,7 @@ export class FormValidationAnalyzer {
       const allIssues: ErrorTimingIssue[] = []
 
       for (const form of forms) {
-        const timingIssues = await this.analyzeFormTiming(form as HTMLFormElement)
+        const timingIssues = await this.analyzeFormTiming(form)
         allIssues.push(...timingIssues)
       }
 
@@ -688,7 +686,7 @@ export class FormValidationAnalyzer {
   /**
    * Analyze form timing for validation issues
    */
-  private async analyzeFormTiming(form: HTMLFormElement): Promise<ErrorTimingIssue[]> {
+  private analyzeFormTiming(form: HTMLFormElement): ErrorTimingIssue[] {
     const issues: ErrorTimingIssue[] = []
 
     try {
@@ -892,9 +890,9 @@ export class FormValidationAnalyzer {
   }
 
   /**
-   * Validate the form validation analyzer configuration and dependencies
-   */
-  validate(): { isValid: boolean; errors: string[]; warnings: string[] } {
+    * Validate the form validation analyzer configuration and dependencies
+    */
+   async validate(): Promise<{ isValid: boolean; errors: string[]; warnings: string[] }> {
     const errors: string[] = []
     const warnings: string[] = []
 
@@ -911,14 +909,17 @@ export class FormValidationAnalyzer {
 
       // Validate cache functionality
       try {
-        this.cache.get('test-key')
-        this.cache.set('test-key', {
+        await this.cache.get('test-key')
+        await this.cache.set('test-key', {
           validationIssues: [],
           associationIssues: [],
           timingIssues: [],
           url: 'test-url',
           formCount: 0,
-          totalInputs: 0
+          totalInputs: 0,
+          timestamp: Date.now(),
+          expiresAt: Date.now() + 86400000, // 24 hours
+          domain: 'test-domain'
         })
       } catch (cacheError) {
         errors.push(`Cache functionality failed: ${cacheError instanceof Error ? cacheError.message : 'Unknown error'}`)
@@ -947,39 +948,39 @@ export class FormValidationAnalyzer {
   }
 
   /**
-   * Get system health status
-   */
-  getHealthStatus(): {
-    status: 'healthy' | 'degraded' | 'unhealthy'
-    details: {
-      cacheWorking: boolean
-      domAvailable: boolean
-      errorRate: number
-      averageResponseTime: number
-    }
-  } {
-    const validation = this.validate()
-    const errorRate = this.stats.totalProcessed > 0 ?
-      this.stats.errors / this.stats.totalProcessed : 0
+    * Get system health status
+    */
+   async getHealthStatus(): Promise<{
+     status: 'healthy' | 'degraded' | 'unhealthy'
+     details: {
+       cacheWorking: boolean
+       domAvailable: boolean
+       errorRate: number
+       averageResponseTime: number
+     }
+   }> {
+     const validation = await this.validate()
+     const errorRate = this.stats.totalProcessed > 0 ?
+       this.stats.errors / this.stats.totalProcessed : 0
 
-    let status: 'healthy' | 'degraded' | 'unhealthy' = 'healthy'
+     let status: 'healthy' | 'degraded' | 'unhealthy' = 'healthy'
 
-    if (!validation.isValid || errorRate > 0.5) {
-      status = 'unhealthy'
-    } else if (errorRate > 0.1 || validation.warnings.length > 0) {
-      status = 'degraded'
-    }
+     if (!validation.isValid || errorRate > 0.5) {
+       status = 'unhealthy'
+     } else if (errorRate > 0.1 || validation.warnings.length > 0) {
+       status = 'degraded'
+     }
 
-    return {
-      status,
-      details: {
-        cacheWorking: validation.errors.every(error => !error.includes('Cache')),
-        domAvailable: typeof document !== 'undefined',
-        errorRate,
-        averageResponseTime: this.stats.averageProcessingTime
-      }
-    }
-  }
+     return {
+       status,
+       details: {
+         cacheWorking: validation.errors.every((error: string) => !error.includes('Cache')),
+         domAvailable: typeof document !== 'undefined',
+         errorRate,
+         averageResponseTime: this.stats.averageProcessingTime
+       }
+     }
+   }
 }
 
 // Export singleton instance
@@ -987,20 +988,28 @@ export const formValidationAnalyzer = new FormValidationAnalyzer()
 
 // Make debug functions available globally for testing
 if (typeof window !== 'undefined') {
-  (window as any).debugFormValidationCache = () => {
+  (window as any).debugFormValidationCache = async () => {
     console.log('🔧 FORM VALIDATION CACHE DEBUG FUNCTIONS:')
-    console.log('  window.formValidationAnalyzer.getCacheStats() - Show cache statistics')
-    console.log('  window.formValidationAnalyzer.clearCache() - Clear all cached analyses')
-    console.log('  window.debugFormValidationKeys() - Show current cache keys')
+    console.log('  await window.formValidationAnalyzer.getCacheStats() - Show cache statistics')
+    console.log('  await window.formValidationAnalyzer.clearCache() - Clear all cached analyses')
+    console.log('  Note: PersistentCache doesn\'t expose keys for security reasons')
 
-    const stats = formValidationAnalyzer.getCacheStats()
-    console.log('📊 Current cache stats:', stats)
+    try {
+      const stats = await formValidationAnalyzer.getCacheStats()
+      console.log('📊 Current cache stats:', stats)
+    } catch (error) {
+      console.error('Error getting cache stats:', error)
+    }
   }
 
-  (window as any).debugFormValidationKeys = () => {
-    const stats = formValidationAnalyzer.getCacheStats()
-    console.log('🔑 Current cache keys:', stats.entries)
-    console.log('📊 Cache size:', stats.size)
+  (window as any).debugFormValidationKeys = async () => {
+    try {
+      const stats = await formValidationAnalyzer.getCacheStats()
+      console.log('📊 Cache size:', stats.size)
+      console.log('🔑 Note: Keys not available in PersistentCache for security')
+    } catch (error) {
+      console.error('Error getting cache keys:', error)
+    }
   }
 
   console.log('🔧 Debug functions loaded:')

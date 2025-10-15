@@ -17,13 +17,13 @@ export class MemoryManager {
     this.trackedBlobs.add(blob)
 
     // Cleanup if we have too many blobs
-    if (this.trackedBlobs.size > (this.options.maxImageSize || 100)) {
+    if (this.trackedBlobs.size > (this.options.maxImageSize ?? 100)) {
       this.forceCleanup()
     }
   }
 
   private startCleanupTimer(): void {
-    const interval = this.options.memoryCleanupInterval || 30000
+    const interval = this.options.memoryCleanupInterval ?? 30000
     this.cleanupTimer = window.setInterval(() => {
       this.performCleanup()
     }, interval)

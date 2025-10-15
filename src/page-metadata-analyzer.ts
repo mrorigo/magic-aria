@@ -11,20 +11,19 @@ import type {
   PageMetadataProcessingStats
 } from './types.js'
 
-import { PersistentCacheAdapter } from './persistent-cache-adapter.js'
+import { PersistentCache } from './persistent-cache-client.js'
 
-// Use persistent cache adapter type alias for backward compatibility
-type PageMetadataCache = PersistentCacheAdapter<PageMetadataCacheEntry>
+// Use persistent cache directly - no fallback mechanisms
+type PageMetadataCache = PersistentCache<PageMetadataCacheEntry>
 
 
 /**
  * Page metadata analyzer for accessibility compliance
  */
 export class PageMetadataAnalyzer {
-  private cache: PageMetadataCache = new PersistentCacheAdapter<PageMetadataCacheEntry>(undefined, {
-    url: typeof window !== 'undefined' ? window.location.href : '',
-    analyzerType: 'page-metadata-analyzer'
-  })
+  private cache: PageMetadataCache = new PersistentCache<PageMetadataCacheEntry>(
+    typeof window !== 'undefined' ? window.location.href : ''
+  )
   private stats: PageMetadataProcessingStats = {
     totalProcessed: 0,
     cacheHits: 0,
@@ -42,16 +41,15 @@ export class PageMetadataAnalyzer {
   }
 
   /**
-    * Get cache statistics for debugging
-    */
-   getCacheStats(): { size: number; entries: string[] } {
-     const stats = this.cache.getStatsSync()
-     const keys = this.cache.getKeysSync()
-     return {
-       size: stats.size,
-       entries: keys.slice(0, 10) // First 10 keys
-     }
-   }
+     * Get cache statistics for debugging
+     */
+    async getCacheStats(): Promise<{ size: number; entries: string[] }> {
+      const stats = await this.cache.getStats()
+      return {
+        size: stats.size,
+        entries: [] // PersistentCache doesn't expose keys for security
+      }
+    }
 
   /**
    * Analyze page title for accessibility issues
@@ -64,7 +62,7 @@ export class PageMetadataAnalyzer {
 
       // Generate cache key for page analysis
       const cacheKey = this.generatePageCacheKey()
-      const cached = this.cache.getSync(cacheKey)
+      const cached = await this.cache.get(cacheKey)
 
       if (cached && cached.titleAnalysis) {
         console.log('🎯 CACHE HIT! Using cached title analysis')
@@ -97,9 +95,9 @@ export class PageMetadataAnalyzer {
   /**
     * Analyze current page title for accessibility issues
     */
-   private async analyzeCurrentPageTitle(): Promise<PageTitleIssue[]> {
+   private analyzeCurrentPageTitle(): PageTitleIssue[] {
      const issues: PageTitleIssue[] = []
-     const currentTitle = document.title || ''
+     const currentTitle = document.title ?? ''
 
      try {
        // Check if title is missing
@@ -109,7 +107,7 @@ export class PageMetadataAnalyzer {
            severity: 'high',
            element: 'title',
            description: 'Page is missing a title element',
-           suggestion: await this.generateSuggestedTitle(),
+           suggestion: this.generateSuggestedTitleSync(),
            location: 'Document head title element',
            currentTitle: currentTitle,
            confidence: 1.0,
@@ -125,7 +123,7 @@ export class PageMetadataAnalyzer {
            severity: 'medium',
            element: 'title',
            description: `Page title is too short (${currentTitle.length} characters)`,
-           suggestion: `Expand title to be more descriptive. Consider: "${await this.generateSuggestedTitle()}"`,
+           suggestion: `Expand title to be more descriptive. Consider: "${this.generateSuggestedTitleSync()}"`,
            location: 'Document head title element',
            currentTitle: currentTitle,
            confidence: 0.9,
@@ -167,7 +165,7 @@ export class PageMetadataAnalyzer {
            severity: 'medium',
            element: 'title',
            description: 'Page title may not adequately describe the main content',
-           suggestion: `Consider updating title to better reflect content. Possible suggestion: "${await this.generateSuggestedTitle()}"`,
+           suggestion: `Consider updating title to better reflect content. Possible suggestion: "${this.generateSuggestedTitleSync()}"`,
            location: 'Document head title element',
            currentTitle: currentTitle,
            confidence: 0.7,
@@ -210,7 +208,7 @@ export class PageMetadataAnalyzer {
 
     // Fallback to body content
     const bodyText = document.body.textContent?.trim()
-    return bodyText?.substring(0, 200) || ''
+    return bodyText?.substring(0, 200) ?? ''
   }
 
   /**
@@ -297,7 +295,7 @@ export class PageMetadataAnalyzer {
       const titleLower = title.toLowerCase()
       const urlMentions = titleLower.includes(url) ? 1 : 0
  
-      if (urlMentions > 0 && title.length < 50 && (titleLower.includes('http') || titleLower.includes('www'))) {
+      if (urlMentions > 0 && title.length < 50 && (titleLower.includes('http') ?? titleLower.includes('www'))) {
        issues.push({
          type: 'page-title-issue',
          severity: 'medium',
@@ -357,36 +355,67 @@ export class PageMetadataAnalyzer {
    }
 
    /**
-    * Generate suggested title for missing or inadequate titles
-    */
-   private async generateSuggestedTitle(): Promise<string> {
-     try {
-       // Try to generate title from main heading
-       const h1 = document.querySelector('h1')
-       if (h1?.textContent?.trim()) {
-         const headingText = h1.textContent.trim()
-         if (headingText.length > 0 && headingText.length < 60) {
-           return `${headingText} | ${window.location.hostname}`
-         }
-       }
+     * Generate suggested title for missing or inadequate titles
+     */
+    private generateSuggestedTitleSync(): string {
+      try {
+        // Try to generate title from main heading
+        const h1 = document.querySelector('h1')
+        if (h1?.textContent?.trim()) {
+          const headingText = h1.textContent.trim()
+          if (headingText.length > 0 && headingText.length < 60) {
+            return `${headingText} | ${window.location.hostname}`
+          }
+        }
 
-       // Try to generate from page content
-       const pageContent = this.extractPageContent()
-       if (pageContent.length > 0) {
-         const suggestedTitle = await this.generateTitleFromContent(pageContent)
-         if (suggestedTitle) {
-           return suggestedTitle
-         }
-       }
+        // Try to generate from page content
+        const pageContent = this.extractPageContent()
+        if (pageContent.length > 0) {
+          // Use sync fallback since we removed async
+          const fallbackTitle = this.generateFallbackTitleFromContent(pageContent)
+          if (fallbackTitle) {
+            return fallbackTitle
+          }
+        }
 
-       // Fallback to URL-based title
-       return `${window.location.hostname} - ${window.location.pathname.split('/').pop() || 'Page'}`
+        // Fallback to URL-based title
+        return `${window.location.hostname} - ${window.location.pathname.split('/').pop() ?? 'Page'}`
 
-     } catch (error) {
-       console.error('Error generating suggested title:', error)
-       return `${window.location.hostname} - Page`
-     }
-   }
+      } catch (error) {
+        console.error('Error generating suggested title:', error)
+        return `${window.location.hostname} - Page`
+      }
+    }
+
+   /**
+     * Generate fallback title from content (synchronous version)
+     */
+    private generateFallbackTitleFromContent(content: string): string | null {
+      try {
+        // Extract first meaningful sentence
+        const sentences = content.split(/[.!?]+/).filter(s => s.trim().length > 20)
+        if (sentences.length > 0) {
+          const firstSentence = sentences[0].trim()
+          if (firstSentence.length > 10 && firstSentence.length < 50) {
+            return `${firstSentence} | ${window.location.hostname}`
+          }
+        }
+
+        // Extract key phrases
+        const keyPhrases = this.extractKeyPhrases(content)
+        if (keyPhrases.length > 0) {
+          const bestPhrase = keyPhrases[0]
+          if (bestPhrase.length > 10 && bestPhrase.length < 50) {
+            return `${bestPhrase} | ${window.location.hostname}`
+          }
+        }
+
+        return null
+      } catch (error) {
+        console.error('Error generating fallback title:', error)
+        return null
+      }
+    }
 
   /**
    * Detect language attribute issues
@@ -399,7 +428,7 @@ export class PageMetadataAnalyzer {
 
       // Generate cache key for page analysis
       const cacheKey = this.generatePageCacheKey()
-      const cached = this.cache.getSync(cacheKey)
+      const cached = await this.cache.get(cacheKey)
 
       if (cached && cached.languageAnalysis) {
         console.log('🎯 CACHE HIT! Using cached language analysis')
@@ -438,7 +467,7 @@ export class PageMetadataAnalyzer {
     try {
       // Check HTML lang attribute
       const htmlLang = document.documentElement.getAttribute('lang')
-      const detectedLanguage = await this.detectPageLanguage()
+      const detectedLanguage = this.detectPageLanguage()
 
       // Check for missing lang attribute
       if (!htmlLang) {
@@ -449,8 +478,8 @@ export class PageMetadataAnalyzer {
           description: 'HTML element is missing lang attribute',
           suggestion: 'Add lang attribute to HTML element to specify the primary language',
           location: 'HTML element lang attribute',
-          detectedLanguage: detectedLanguage || 'unknown',
-          suggestedLanguage: detectedLanguage || 'en',
+          detectedLanguage: detectedLanguage ?? 'unknown',
+          suggestedLanguage: detectedLanguage ?? 'en',
           confidence: 0.9,
           issueType: 'missing',
           affectedElements: [document.documentElement]
@@ -504,10 +533,10 @@ export class PageMetadataAnalyzer {
   /**
     * Detect the primary language of page content
     */
-   private async detectPageLanguage(): Promise<string | null> {
+   private detectPageLanguage(): string | null {
      try {
        // Enhanced language detection with comprehensive word patterns
-       const pageText = document.body.textContent?.toLowerCase() || ''
+       const pageText = document.body.textContent?.toLowerCase() ?? ''
 
        if (pageText.length < 50) return null
 
@@ -575,7 +604,7 @@ export class PageMetadataAnalyzer {
          let score = 0
          for (const word of words) {
            const regex = new RegExp(`\\b${word}\\b`, 'g')
-           const matches = (pageText.match(regex) || []).length
+           const matches = (pageText.match(regex) ?? []).length
            score += matches
          }
 
@@ -623,7 +652,7 @@ export class PageMetadataAnalyzer {
      // Look for elements with lang attributes different from document
      const elementsWithLang = document.querySelectorAll('[lang]')
      for (const element of elementsWithLang) {
-       const elementLang = element.getAttribute('lang') || ''
+       const elementLang = element.getAttribute('lang') ?? ''
        const detectedLang = this.detectElementLanguage(element)
 
        if (this.compareLanguages(elementLang, detectedLang) < 0.5) {
@@ -638,7 +667,7 @@ export class PageMetadataAnalyzer {
     * Detect language of specific element content
     */
    private detectElementLanguage(element: Element): string {
-     const text = element.textContent?.toLowerCase() || ''
+     const text = element.textContent?.toLowerCase() ?? ''
      if (text.length < 20) return 'unknown'
 
      // Use same detection logic but on element content
@@ -655,7 +684,7 @@ export class PageMetadataAnalyzer {
        let score = 0
        for (const word of words) {
          const regex = new RegExp(`\\b${word}\\b`, 'g')
-         const matches = (text.match(regex) || []).length
+         const matches = (text.match(regex) ?? []).length
          score += matches
        }
 
@@ -706,7 +735,7 @@ export class PageMetadataAnalyzer {
        }
 
        // Generate contextual suggestions
-       const contextualSuggestions = await this.generateContextualTitleSuggestions(content)
+       const contextualSuggestions = this.generateContextualTitleSuggestionsSync(content)
        suggestions.push(...contextualSuggestions.slice(0, 3))
 
        // Add fallback suggestions
@@ -770,7 +799,7 @@ export class PageMetadataAnalyzer {
   /**
    * Generate contextual title suggestions
    */
-  private async generateContextualTitleSuggestions(_content: string): Promise<string[]> {
+  private generateContextualTitleSuggestionsSync(_content: string): string[] {
     const suggestions: string[] = []
 
     try {
@@ -909,44 +938,6 @@ export class PageMetadataAnalyzer {
      return ''
    }
 
-   /**
-    * Generate title from content using AI
-    */
-   private async generateTitleFromContent(content: string): Promise<string | null> {
-     try {
-       // Import AI service for enhanced title generation
-       const { aiService } = await import('./ai-service.js')
-
-       if (!aiService) {
-         console.warn('AI service not available for title generation')
-         return null
-       }
-
-       const prompt = `Generate a concise, descriptive page title (under 60 characters) based on this content:
-
-${content.substring(0, 500)}
-
-Guidelines:
-- Be descriptive but concise
-- Include site name if apparent
-- Focus on main topic or purpose
-- Use title case
-
-Title:`
-
-       const aiResponse = await aiService.generateText(prompt)
-
-       if (aiResponse) {
-         const title = aiResponse.trim().split('\n')[0].substring(0, 60)
-         return title || null
-       }
-
-       return null
-     } catch (error) {
-       console.error('Error generating title from content:', error)
-       return null
-     }
-   }
 
   /**
     * Format title with proper capitalization
@@ -1043,9 +1034,9 @@ Focus on the main topic or purpose. Return only the titles, one per line.`
     */
    private generateFallbackSuggestions(): string[] {
      return [
-       `${window.location.hostname} - ${window.location.pathname.replace('/', ' ').trim() || 'Home'}`,
+       `${window.location.hostname} - ${window.location.pathname.replace('/', ' ').trim() ?? 'Home'}`,
        `Page - ${window.location.hostname}`,
-       `${document.title || 'Content'} - ${window.location.hostname}`
+       `${document.title ?? 'Content'} - ${window.location.hostname}`
      ]
    }
 
@@ -1083,8 +1074,8 @@ Focus on the main topic or purpose. Return only the titles, one per line.`
   /**
    * Clear cache and reset statistics
    */
-  clearCache(): void {
-    this.cache.clearSync()
+  async clearCache(): Promise<void> {
+    await this.cache.clear()
     this.stats = {
       totalProcessed: 0,
       cacheHits: 0,
@@ -1101,7 +1092,7 @@ Focus on the main topic or purpose. Return only the titles, one per line.`
   /**
    * Validate the page metadata analyzer configuration and dependencies
    */
-  validate(): { isValid: boolean; errors: string[]; warnings: string[] } {
+  async validate(): Promise< { isValid: boolean; errors: string[]; warnings: string[] }> {
     const errors: string[] = []
     const warnings: string[] = []
 
@@ -1118,12 +1109,15 @@ Focus on the main topic or purpose. Return only the titles, one per line.`
 
       // Validate cache functionality
       try {
-        this.cache.get('test-key')
-        this.cache.set('test-key', {
+        await this.cache.get('test-key')
+        await this.cache.set('test-key', {
           titleAnalysis: [],
           languageAnalysis: [],
           url: 'test-url',
-          contentSample: 'test content'
+          contentSample: 'test content',
+          timestamp: Date.now(),
+          expiresAt: Date.now() + 86400000, // 24 hours
+          domain: 'test-domain'
         })
       } catch (cacheError) {
         errors.push(`Cache functionality failed: ${cacheError instanceof Error ? cacheError.message : 'Unknown error'}`)
@@ -1154,7 +1148,7 @@ Focus on the main topic or purpose. Return only the titles, one per line.`
   /**
    * Get system health status
    */
-  getHealthStatus(): {
+  async getHealthStatus(): Promise<{
     status: 'healthy' | 'degraded' | 'unhealthy'
     details: {
       cacheWorking: boolean
@@ -1162,8 +1156,8 @@ Focus on the main topic or purpose. Return only the titles, one per line.`
       errorRate: number
       averageResponseTime: number
     }
-  } {
-    const validation = this.validate()
+  }> {
+    const validation = await this.validate()
     const errorRate = this.stats.totalProcessed > 0 ?
       this.stats.errors / this.stats.totalProcessed : 0
 
@@ -1192,20 +1186,28 @@ export const pageMetadataAnalyzer = new PageMetadataAnalyzer()
 
 // Make debug functions available globally for testing
 if (typeof window !== 'undefined') {
-  (window as any).debugMetadataCache = () => {
+  (window as any).debugMetadataCache = async () => {
     console.log('🔧 METADATA CACHE DEBUG FUNCTIONS:')
-    console.log('  window.pageMetadataAnalyzer.getCacheStats() - Show cache statistics')
-    console.log('  window.pageMetadataAnalyzer.clearCache() - Clear all cached analyses')
-    console.log('  window.debugMetadataKeys() - Show current cache keys')
+    console.log('  await window.pageMetadataAnalyzer.getCacheStats() - Show cache statistics')
+    console.log('  await window.pageMetadataAnalyzer.clearCache() - Clear all cached analyses')
+    console.log('  Note: PersistentCache doesn\'t expose keys for security reasons')
 
-    const stats = pageMetadataAnalyzer.getCacheStats()
-    console.log('📊 Current cache stats:', stats)
+    try {
+      const stats = await pageMetadataAnalyzer.getCacheStats()
+      console.log('📊 Current cache stats:', stats)
+    } catch (error) {
+      console.error('Error getting cache stats:', error)
+    }
   }
 
-  (window as any).debugMetadataKeys = () => {
-    const stats = pageMetadataAnalyzer.getCacheStats()
-    console.log('🔑 Current cache keys:', stats.entries)
-    console.log('📊 Cache size:', stats.size)
+  (window as any).debugMetadataKeys = async () => {
+    try {
+      const stats = await pageMetadataAnalyzer.getCacheStats()
+      console.log('📊 Cache size:', stats.size)
+      console.log('🔑 Note: Keys not available in PersistentCache for security')
+    } catch (error) {
+      console.error('Error getting cache keys:', error)
+    }
   }
 
   console.log('🔧 Debug functions loaded:')

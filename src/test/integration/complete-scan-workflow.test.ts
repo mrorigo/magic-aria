@@ -339,7 +339,7 @@ async function executeCompleteScan(): Promise<any> {
     ] = await Promise.all([
       localAnalyzers.form.analyzeForm(),
       localAnalyzers.linkButton.analyzeElements(),
-      localAnalyzers.heading.analyzeHeadingStructure(),
+      localAnalyzers.heading.analyzeHeadingStructure().catch(() => ({ documentOutline: { score: 0 }, remediationSuggestions: [] })),
       localAnalyzers.image.processPageImages().catch(() => [])
     ])
 

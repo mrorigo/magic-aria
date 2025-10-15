@@ -8,7 +8,6 @@ import type {
   FormLabelResult,
   FormLabelGenerationOptions,
   FormLabelCacheEntry,
-  FormLabelCache,
   FormAnalysisData,
   UnlabeledInputInfo,
   FormStructureInfo,
@@ -17,159 +16,13 @@ import type {
   FormProcessingStats
 } from './types.js'
 
-import { PersistentCacheAdapter } from './persistent-cache-adapter.js'
-
-/**
- * Adapter to provide FormLabelCache interface using the PersistentCacheAdapter
- */
-class FormLabelCacheAdapter implements FormLabelCache {
-  private persistentCache: PersistentCacheAdapter<FormLabelCacheEntry>
-
-  constructor() {
-    this.persistentCache = new PersistentCacheAdapter<FormLabelCacheEntry>((inputInfo: UnlabeledInputInfo) => {
-      // Preserve existing generateCacheKey logic for complex element-based keys
-      const element = inputInfo.element
-      const type = inputInfo.inputType || inputInfo.tagName
-      const domain = window.location.hostname
-
-      // Method 1: Use element path if available (most specific)
-      const elementPath = this.getElementPath(element)
-      if (elementPath) {
-        return `${domain}_${type}_${elementPath}`.substring(0, 150)
-      }
-
-      // Method 2: Use ID and name combination (very specific)
-      const elementId = element.id || 'no-id'
-      const elementName = (element as HTMLInputElement).name || 'no-name'
-
-      if (elementId !== 'no-id' || elementName !== 'no-name') {
-        const combinedId = `${elementId}_${elementName}`
-        return `${domain}_${type}_${combinedId}`.substring(0, 150)
-      }
-
-      // Method 3: Use xpath-like selector as fallback
-      const xpathLike = this.getXPathLikeSelector(element)
-      return `${domain}_${type}_${xpathLike}`.substring(0, 150)
-    }, {
-      url: window.location.href,
-      analyzerType: 'form-label-generator'
-    })
-  }
-
-  get(key: string): FormLabelCacheEntry | null {
-    return this.persistentCache.getSync(key)
-  }
-
-  set(key: string, entry: Omit<FormLabelCacheEntry, 'timestamp' | 'expiresAt'>): void {
-    this.persistentCache.setSync(key, entry)
-  }
-
-  clear(): void {
-    this.persistentCache.clearSync()
-  }
-
-  cleanup(): void {
-    this.persistentCache.cleanupSync()
-  }
-
-  getStats(): { size: number; maxSize: number; domains: string[] } {
-    return this.persistentCache.getStatsSync()
-  }
-
-  getKeys(): string[] {
-    return this.persistentCache.getKeysSync()
-  }
-
-  private getElementPath(element: Element): string | null {
-    try {
-      // Try to get form-specific path first
-      const form = element.closest('form')
-      if (form && form.id) {
-        // Get all form controls of the same type in order
-        const inputs = form.querySelectorAll(`${element.tagName.toLowerCase()}:not([type="hidden"])`)
-
-        // Find position of current element among same-type elements
-        let position = 0
-        let found = false
-        for (const input of inputs) {
-          if (input === element) {
-            found = true
-            break
-          }
-          position++
-        }
-
-        if (found) {
-          return `form_${form.id}_${element.tagName.toLowerCase()}_${position}`
-        }
-      }
-
-      // Fallback to document-wide position
-      const allElements = document.querySelectorAll(`${element.tagName.toLowerCase()}:not([type="hidden"])`)
-      let position = 0
-      for (const el of allElements) {
-        if (el === element) {
-          return `global_${element.tagName.toLowerCase()}_${position}`
-        }
-        position++
-      }
-
-      return null
-    } catch (error) {
-      console.warn('Error generating element path:', error)
-      return null
-    }
-  }
-
-  private getXPathLikeSelector(element: Element): string {
-    try {
-      const parts: string[] = []
-      let current = element
-
-      // Walk up the DOM tree to create a unique path
-      while (current && current !== document.body && parts.length < 5) {
-        let selector = current.tagName.toLowerCase()
-
-        // Add ID if available
-        if (current.id) {
-          selector += `#${current.id}`
-          parts.unshift(selector)
-          break
-        }
-
-        // Add class if available and unique
-        if (current.className && typeof current.className === 'string') {
-          const classes = current.className.trim().split(/\s+/)
-          if (classes.length > 0) {
-            selector += `.${classes[0]}`
-          }
-        }
-
-        // Add nth-child if needed for specificity
-        const siblings = Array.from(current.parentElement?.children || [])
-        const index = siblings.indexOf(current)
-        if (index > 0) {
-          selector += `:nth-child(${index + 1})`
-        }
-
-        parts.unshift(selector)
-        current = current.parentElement as Element
-      }
-
-      return parts.join(' > ')
-    } catch (error) {
-      console.warn('Error generating XPath-like selector:', error)
-      // Final fallback - use memory address as string
-      return `fallback_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
-    }
-  }
-}
+import { PersistentCache } from './persistent-cache-client.js'
 
 /**
  * Form Analyzer for context analysis and label generation
  */
 export class FormAnalyzer {
-  private cache: FormLabelCache = new FormLabelCacheAdapter()
+  private cache: PersistentCache<FormLabelCacheEntry> = new PersistentCache<FormLabelCacheEntry>(window.location.href)
   private stats: FormProcessingStats = {
     totalProcessed: 0,
     cacheHits: 0,
@@ -191,18 +44,15 @@ export class FormAnalyzer {
   }
 
   /**
-    * Get cache statistics for debugging
-    */
-   getCacheStats(): { size: number; entries: string[] } {
-     // Use persistent cache through adapter for statistics
-     const adapter = this.cache as FormLabelCacheAdapter
-     const stats = adapter.getStats()
-     const keys = adapter.getKeys()
-     return {
-       size: stats.size,
-       entries: keys.slice(0, 10) // First 10 keys
-     }
-   }
+     * Get cache statistics for debugging
+     */
+    async getCacheStats(): Promise<{ size: number; entries: string[] }> {
+      const stats = await this.cache.getStats()
+      return {
+        size: stats.size,
+        entries: [] // PersistentCache doesn't expose keys for security
+      }
+    }
 
   /**
    * Analyze a form and identify unlabeled inputs
@@ -214,7 +64,7 @@ export class FormAnalyzer {
         throw new Error('Invalid form element provided')
       }
 
-      const scope = formElement || document
+      const scope = formElement ?? document
       const unlabeledInputs: UnlabeledInputInfo[] = []
 
       console.log('🔍 FormAnalyzer: Starting form analysis...')
@@ -356,7 +206,7 @@ export class FormAnalyzer {
      // For form label generation, we want to be more permissive
      // We'll generate aria-label attributes for most form inputs as enhancements
      // Only skip if they already have aria-label or aria-labelledby
-     if (element.hasAttribute('aria-label') || element.hasAttribute('aria-labelledby')) {
+     if (element.hasAttribute('aria-label') ?? element.hasAttribute('aria-labelledby')) {
        return false
      }
 
@@ -366,9 +216,9 @@ export class FormAnalyzer {
   /**
     * Analyze unlabeled input and gather context
     */
-   private async analyzeUnlabeledInput(
+   private analyzeUnlabeledInput(
      element: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
-   ): Promise<UnlabeledInputInfo | null> {
+   ): UnlabeledInputInfo | null {
      try {
        const surroundingText = this.getSurroundingText(element)
        const formContext = this.getFormContext(element)
@@ -395,10 +245,10 @@ export class FormAnalyzer {
          element,
          tagName: element.tagName.toLowerCase(),
          inputType: element.tagName === 'INPUT' ? (element as HTMLInputElement).type : undefined,
-         placeholder: element.getAttribute('placeholder') || undefined,
+         placeholder: element.getAttribute('placeholder') ?? undefined,
          currentValue: element.tagName === 'INPUT' ? (element as HTMLInputElement).value :
                       element.tagName === 'TEXTAREA' ? (element as HTMLTextAreaElement).value :
-                      (element as HTMLSelectElement).value || undefined,
+                      (element as HTMLSelectElement).value ?? undefined,
          surroundingText,
          contextScore,
          suggestedLabel: undefined
@@ -498,9 +348,9 @@ export class FormAnalyzer {
     // Find containing form
     const form = element.closest('form')
     if (form) {
-      context.formId = form.id || undefined
-      context.formAction = form.getAttribute('action') || undefined
-      context.formMethod = form.getAttribute('method') || undefined
+      context.formId = form.id ?? undefined
+      context.formAction = form.getAttribute('action') ?? undefined
+      context.formMethod = form.getAttribute('method') ?? undefined
 
       // Find nearby labels within the form
       const formLabels = form.querySelectorAll('label')
@@ -596,12 +446,12 @@ export class FormAnalyzer {
 
       structures.push({
         formElement: form,
-        formId: form.id || undefined,
+        formId: form.id ?? undefined,
         inputs: Array.from(inputs) as HTMLInputElement[],
-        textareas: Array.from(textareas) as HTMLTextAreaElement[],
-        selects: Array.from(selects) as HTMLSelectElement[],
-        labels: Array.from(labels) as HTMLLabelElement[],
-        fieldsets: Array.from(fieldsets) as HTMLFieldSetElement[],
+        textareas: Array.from(textareas),
+        selects: Array.from(selects),
+        labels: Array.from(labels),
+        fieldsets: Array.from(fieldsets),
         headings: Array.from(headings) as HTMLHeadingElement[]
       })
     }
@@ -623,7 +473,7 @@ export class FormAnalyzer {
       if (parent) {
         contextElements.push({
           element: parent,
-          text: parent.textContent?.trim() || '',
+          text: parent.textContent?.trim() ?? '',
           relationship: 'parent',
           distance: 1,
           relevance: 0.8
@@ -631,7 +481,7 @@ export class FormAnalyzer {
       }
 
       // Get sibling context
-      const siblings = Array.from(element.parentElement?.children || [])
+      const siblings = Array.from(element.parentElement?.children ?? [])
       for (const sibling of siblings) {
         if (sibling !== element && sibling.textContent?.trim()) {
           contextElements.push({
@@ -649,7 +499,7 @@ export class FormAnalyzer {
       for (const textNode of nearbyText) {
         contextElements.push({
           element: textNode as any, // Type assertion for text nodes in context
-          text: textNode.textContent?.trim() || '',
+          text: textNode.textContent?.trim() ?? '',
           relationship: 'nearby',
           distance: 1,
           relevance: 0.4
@@ -736,8 +586,8 @@ export class FormAnalyzer {
         keyLength: cacheKey.length
       })
 
-      const cached = this.cache.get(cacheKey)
-      if (cached) {
+      const cached = await this.cache.get(cacheKey)
+      if (cached && cached.label && cached.label !== 'undefined') {
         console.log('🎯 CACHE HIT! Using cached label for element:', {
           elementId: inputInfo.element.id,
           cachedLabel: cached.label,
@@ -745,12 +595,17 @@ export class FormAnalyzer {
           cacheKey: cacheKey
         })
         this.stats.cacheHits++
+
+        // Apply cached label to DOM element
+        const labelMethod = this.determineLabelMethod(inputInfo.element)
+        await this.applyLabel(inputInfo.element, cached.label, labelMethod)
+
         return {
           element: inputInfo.element,
           generatedLabel: cached.label,
           confidence: cached.confidence,
           processingTime: performance.now() - startTime,
-          labelMethod: this.determineLabelMethod(inputInfo.element)
+          labelMethod
         }
       } else {
         console.log('❌ CACHE MISS - will generate new label for element:', {
@@ -800,30 +655,38 @@ export class FormAnalyzer {
       }
 
       if (success) {
-        // Cache the result
-        this.cache.set(cacheKey, {
-          label: generatedLabel,
-          confidence,
-          context: inputInfo.surroundingText,
-          inputType: inputInfo.inputType || inputInfo.tagName,
-          formContext: this.getFormContext(inputInfo.element),
-          domain: window.location.hostname
-        })
+        // Ensure we have a valid label before caching
+        const finalLabel = generatedLabel && generatedLabel.trim().length > 0 ? generatedLabel : 'Input Field'
+        const finalConfidence = confidence || 0.5
 
-        this.stats.apiCalls++
-        this.stats.labelsGenerated++
-        this.stats.methodsUsed[labelMethod]++
+        // Cache the result only if we have a valid label
+        if (finalLabel && finalLabel !== 'undefined') {
+          await this.cache.set(cacheKey, {
+            label: finalLabel,
+            confidence: finalConfidence,
+            context: inputInfo.surroundingText,
+            inputType: inputInfo.inputType ?? inputInfo.tagName,
+            formContext: this.getFormContext(inputInfo.element),
+            domain: window.location.hostname,
+            timestamp: Date.now(),
+            expiresAt: Date.now() + 86400000, // 24 hours
+          })
 
-        const processingTime = performance.now() - startTime
-        this.processingTimes.push(processingTime)
-        this.updateAverageProcessingTime()
+          this.stats.apiCalls++
+          this.stats.labelsGenerated++
+          this.stats.methodsUsed[labelMethod]++
 
-        return {
-          element: inputInfo.element,
-          generatedLabel,
-          confidence,
-          processingTime,
-          labelMethod
+          const processingTime = performance.now() - startTime
+          this.processingTimes.push(processingTime)
+          this.updateAverageProcessingTime()
+
+          return {
+            element: inputInfo.element,
+            generatedLabel: finalLabel,
+            confidence: finalConfidence,
+            processingTime,
+            labelMethod
+          }
         }
       }
 
@@ -841,7 +704,7 @@ export class FormAnalyzer {
    */
   private generateCacheKey(inputInfo: UnlabeledInputInfo): string {
     const element = inputInfo.element
-    const type = inputInfo.inputType || inputInfo.tagName
+    const type = inputInfo.inputType ?? inputInfo.tagName
     const domain = window.location.hostname
 
     // Create a deterministic key based on element's unique attributes
@@ -855,8 +718,8 @@ export class FormAnalyzer {
     }
 
     // Method 2: Use ID and name combination (very specific)
-    const elementId = element.id || 'no-id'
-    const elementName = (element as HTMLInputElement).name || 'no-name'
+    const elementId = element.id ?? 'no-id'
+    const elementName = (element as HTMLInputElement).name ?? 'no-name'
 
     if (elementId !== 'no-id' || elementName !== 'no-name') {
       const combinedId = `${elementId}_${elementName}`
@@ -877,7 +740,7 @@ export class FormAnalyzer {
     try {
       // Try to get form-specific path first
       const form = element.closest('form')
-      if (form && form.id) {
+      if (form?.id) {
         // Get all form controls of the same type in order
         const inputs = form.querySelectorAll(`${element.tagName.toLowerCase()}:not([type="hidden"])`)
 
@@ -942,7 +805,7 @@ export class FormAnalyzer {
         }
 
         // Add nth-child if needed for specificity
-        const siblings = Array.from(current.parentElement?.children || [])
+        const siblings = Array.from(current.parentElement?.children ?? [])
         const index = siblings.indexOf(current)
         if (index > 0) {
           selector += `:nth-child(${index + 1})`
@@ -969,23 +832,23 @@ export class FormAnalyzer {
     const formContext = this.getFormContext(element)
 
     // Get additional attributes that are great hints for label generation
-    const elementId = element.id || 'none'
-    const elementName = (element as HTMLInputElement).name || 'none'
-    const elementTitle = element.getAttribute('title') || 'none'
+    const elementId = element.id ?? 'none'
+    const elementName = (element as HTMLInputElement).name ?? 'none'
+    const elementTitle = element.getAttribute('title') ?? 'none'
 
-    let prompt = `Generate a concise, descriptive label for this form input.
+    const prompt = `Generate a concise, descriptive label for this form input.
 
 PRIORITY ORDER (use in this order):
 1. ID attribute: ${elementId}
 2. Name attribute: ${elementName}
 3. Title attribute: ${elementTitle}
-4. Placeholder: ${inputInfo.placeholder || 'none'}
-5. Input type: ${inputInfo.inputType || 'text'}
+4. Placeholder: ${inputInfo.placeholder ?? 'none'}
+5. Input type: ${inputInfo.inputType ?? 'text'}
 
 Additional context (use only if needed):
-- Surrounding text: ${context || 'none'}
-- Form context: ${formContext.formId || 'none'}
-- Section: ${formContext.precedingHeading || 'none'}
+- Surrounding text: ${context ?? 'none'}
+- Form context: ${formContext.formId ?? 'none'}
+- Section: ${formContext.precedingHeading ?? 'none'}
 
 IMPORTANT:
 - Use ID/Name attributes as PRIMARY hints - they are the most reliable indicator
@@ -1032,10 +895,14 @@ Generate label:`
       }
 
       console.log('🤖 AI Service: Sending request to background script:', aiRequest)
+      console.log('🤖 AI Service: Chrome runtime available:', typeof chrome !== 'undefined' && !!chrome.runtime)
+      console.log('🤖 AI Service: Chrome runtime sendMessage available:', typeof chrome !== 'undefined' && !!chrome.runtime?.sendMessage)
 
       try {
         const response = await chrome.runtime.sendMessage(aiRequest)
         console.log('🤖 AI Service: Background script response:', response)
+        console.log('🤖 AI Service: Response type:', typeof response)
+        console.log('🤖 AI Service: Response keys:', response ? Object.keys(response) : 'none')
 
         if (response?.success && response?.data?.text) {
           console.log('🤖 AI Service: Background AI service response:')
@@ -1048,23 +915,33 @@ Generate label:`
 
         if (response?.error) {
           console.warn('🤖 AI Service: Background AI service error:', response.error)
+          console.warn('🤖 AI Service: Error details:', JSON.stringify(response.error, null, 2))
+        } else {
+          console.warn('🤖 AI Service: Response missing success/data properties:', response)
         }
       } catch (chromeError) {
         console.warn('🤖 AI Service: Chrome runtime error:', chromeError)
+        console.warn('🤖 AI Service: Error name:', chromeError instanceof Error ? chromeError.name : 'Unknown')
+        console.warn('🤖 AI Service: Error message:', chromeError instanceof Error ? chromeError.message : String(chromeError))
       }
 
       // Enhanced fallback label generation with better logic
       console.log('🤖 AI Service: Using enhanced fallback label generation...')
+      console.log('🤖 AI Service: About to call generateEnhancedFallbackLabel...')
       const fallbackResult = this.generateEnhancedFallbackLabel(prompt)
       console.log('🤖 AI Service: Fallback result:', fallbackResult)
+      console.log('🤖 AI Service: Fallback result type:', typeof fallbackResult)
+      console.log('🤖 AI Service: Fallback result length:', fallbackResult?.length)
       console.log('🤖 AI Service: Total processing time:', Math.round(performance.now() - startTime), 'ms')
       return { text: fallbackResult }
     } catch (error) {
       console.error('🤖 AI Service: Label generation failed:', error)
+      console.error('🤖 AI Service: Error stack:', error instanceof Error ? error.stack : 'No stack')
       // Return fallback even on error
       console.log('🤖 AI Service: Error occurred, using final fallback...')
       const finalFallback = this.generateFallbackLabel(prompt)
       console.log('🤖 AI Service: Final fallback result:', finalFallback)
+      console.log('🤖 AI Service: Final fallback type:', typeof finalFallback)
       return { text: finalFallback }
     }
   }
@@ -1074,6 +951,7 @@ Generate label:`
    */
   private generateEnhancedFallbackLabel(prompt: string): string {
     console.log('🔄 Fallback: Starting enhanced fallback for billingAddress')
+    console.log('🔄 Fallback: Full prompt received:', prompt.substring(0, 200) + '...')
 
     // Extract more context from the prompt
     const idMatch = prompt.match(/ID attribute: ([^\n\r]*)/)
@@ -1083,12 +961,12 @@ Generate label:`
     const inputTypeMatch = prompt.match(/Input type: ([^\n\r]*)/)
     const contextMatch = prompt.match(/Surrounding text: ([^\n\r]*)/)
 
-    const elementId = idMatch?.[1]?.replace(/^(none|empty)$/i, '') || ''
-    const elementName = nameMatch?.[1]?.replace(/^(none|empty)$/i, '') || ''
-    const elementTitle = titleMatch?.[1]?.replace(/^(none|empty)$/i, '') || ''
-    const placeholder = placeholderMatch?.[1]?.replace(/^(none|empty)$/i, '') || ''
-    const inputType = inputTypeMatch?.[1]?.replace(/^(none|empty)$/i, '') || ''
-    const context = contextMatch?.[1]?.replace(/^(none|empty)$/i, '') || ''
+    const elementId = idMatch?.[1]?.replace(/^(none|empty)$/i, '') ?? ''
+    const elementName = nameMatch?.[1]?.replace(/^(none|empty)$/i, '') ?? ''
+    const elementTitle = titleMatch?.[1]?.replace(/^(none|empty)$/i, '') ?? ''
+    const placeholder = placeholderMatch?.[1]?.replace(/^(none|empty)$/i, '') ?? ''
+    const inputType = inputTypeMatch?.[1]?.replace(/^(none|empty)$/i, '') ?? ''
+    const context = contextMatch?.[1]?.replace(/^(none|empty)$/i, '') ?? ''
 
     console.log('🔄 Fallback: Extracted values:', {
       elementId,
@@ -1111,6 +989,7 @@ Generate label:`
         .replace(/[-_]/g, ' ') // Replace dashes and underscores with spaces
         .trim()
         .split(' ')
+        .filter(word => word.length > 0) // Remove empty words
         .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
         .join(' ')
 
@@ -1127,7 +1006,7 @@ Generate label:`
       if (elementId.toLowerCase().includes('last')) return 'Last Name'
 
       console.log('🔄 Fallback: Converted ID to:', readableId)
-      return readableId
+      return readableId || 'Input Field' // Ensure we never return empty string
     }
 
     // 2. Use Name attribute as secondary hint
@@ -1139,6 +1018,7 @@ Generate label:`
         .replace(/[-_]/g, ' ')
         .trim()
         .split(' ')
+        .filter(word => word.length > 0)
         .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
         .join(' ')
 
@@ -1155,19 +1035,19 @@ Generate label:`
       if (elementName.toLowerCase().includes('last')) return 'Last Name'
 
       console.log('🔄 Fallback: Converted Name to:', readableName)
-      return readableName
+      return readableName || 'Input Field'
     }
 
     // 3. Use Title attribute
     if (elementTitle && elementTitle.length > 0 && elementTitle.length < 50) {
       console.log('🔄 Fallback: Using Title attribute:', elementTitle)
-      return elementTitle.trim()
+      return elementTitle.trim() || 'Input Field'
     }
 
     // 4. Use placeholder
     if (placeholder && placeholder.length > 0 && placeholder.length < 30) {
       console.log('🔄 Fallback: Using placeholder:', placeholder)
-      return placeholder.trim()
+      return placeholder.trim() || 'Input Field'
     }
 
     // 5. Use input type for standard types
@@ -1195,13 +1075,14 @@ Generate label:`
       if (words.length > 0) {
         const result = words.map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join(' ')
         console.log('🔄 Fallback: Using context words:', result)
-        return result
+        return result || 'Input Field'
       }
     }
 
     // Fall back to the original logic only if nothing else works
     console.log('🔄 Fallback: Falling back to original logic')
-    return this.generateFallbackLabel(prompt)
+    const originalResult = this.generateFallbackLabel(prompt)
+    return originalResult || 'Input Field' // Final safety net
   }
 
   /**
@@ -1218,10 +1099,10 @@ Generate label:`
     const contextMatch = prompt.match(/Surrounding context: ([^\n\r]*)/)
 
     const inputType = inputTypeMatch?.[1]?.toLowerCase()
-    const elementId = idMatch?.[1]?.replace(/^(none|empty)$/i, '') || ''
-    const elementName = nameMatch?.[1]?.replace(/^(none|empty)$/i, '') || ''
-    const placeholder = placeholderMatch?.[1]?.replace(/^(none|empty)$/i, '') || ''
-    const context = contextMatch?.[1]?.replace(/^(none|empty)$/i, '') || ''
+    const elementId = idMatch?.[1]?.replace(/^(none|empty)$/i, '') ?? ''
+    const elementName = nameMatch?.[1]?.replace(/^(none|empty)$/i, '') ?? ''
+    const placeholder = placeholderMatch?.[1]?.replace(/^(none|empty)$/i, '') ?? ''
+    const context = contextMatch?.[1]?.replace(/^(none|empty)$/i, '') ?? ''
 
     console.log('🔄 Final Fallback: Extracted values:', {
       inputType,
@@ -1232,7 +1113,7 @@ Generate label:`
     })
 
     // Special handling for billingAddress - check this first!
-    if (elementId && (elementId.toLowerCase().includes('billing') || elementName.toLowerCase().includes('billing'))) {
+    if (elementId && (elementId.toLowerCase().includes('billing') ?? elementName.toLowerCase().includes('billing'))) {
       console.log('🔄 Final Fallback: Special case - billing address detected')
       return 'Billing Address'
     }
@@ -1244,10 +1125,11 @@ Generate label:`
         .replace(/[-_]/g, ' ')
         .trim()
         .split(' ')
+        .filter(word => word.length > 0)
         .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
         .join(' ')
       console.log('🔄 Final Fallback: Using ID attribute:', readableId)
-      return readableId
+      return readableId || 'Input Field'
     }
 
     // Use Name attribute as secondary hint
@@ -1257,10 +1139,11 @@ Generate label:`
         .replace(/[-_]/g, ' ')
         .trim()
         .split(' ')
+        .filter(word => word.length > 0)
         .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
         .join(' ')
       console.log('🔄 Final Fallback: Using Name attribute:', readableName)
-      return readableName
+      return readableName || 'Input Field'
     }
 
     // Generate label based on input type with enhanced context
@@ -1274,7 +1157,7 @@ Generate label:`
       case 'text': return placeholder || context.substring(0, 20) || 'Text Input'
       case 'textarea': return 'Message'
       case 'select': return 'Selection'
-      default: return placeholder || 'Input'
+      default: return placeholder || 'Input Field'
     }
   }
 
@@ -1296,7 +1179,7 @@ Generate label:`
 
     // Higher confidence with form structure
     const formContext = this.getFormContext(inputInfo.element)
-    if (formContext.formId || formContext.parentFieldset) {
+    if (formContext.formId ?? formContext.parentFieldset) {
       confidence += 0.1
     }
 
@@ -1330,11 +1213,11 @@ Generate label:`
   /**
    * Apply generated label using the specified method
    */
-  private async applyLabel(
+  private applyLabel(
     element: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement,
     label: string,
     method: LabelAssociationMethod
-  ): Promise<boolean> {
+  ): boolean {
     try {
       console.log(`🏷️ FormAnalyzer: Applying label "${label}" to element:`, {
         tagName: element.tagName,
@@ -1425,10 +1308,10 @@ Generate label:`
   }
 
   /**
-   * Clear cache and reset statistics
-   */
-  clearCache(): void {
-    this.cache.clear()
+    * Clear cache and reset statistics
+    */
+   async clearCache(): Promise<void> {
+     await this.cache.clear()
     this.stats = {
       totalProcessed: 0,
       cacheHits: 0,
@@ -1447,9 +1330,9 @@ Generate label:`
   }
 
   /**
-   * Validate the form analyzer configuration and dependencies
-   */
-  validate(): { isValid: boolean; errors: string[]; warnings: string[] } {
+    * Validate the form analyzer configuration and dependencies
+    */
+   async validate(): Promise<{ isValid: boolean; errors: string[]; warnings: string[] }> {
     const errors: string[] = []
     const warnings: string[] = []
 
@@ -1472,13 +1355,15 @@ Generate label:`
       // Validate cache functionality
       try {
         this.cache.get('test-key')
-        this.cache.set('test-key', {
+        await this.cache.set('test-key', {
           label: 'test',
           confidence: 0.8,
           context: 'test',
           inputType: 'text',
           formContext: { nearbyLabels: [] },
-          domain: 'test.com'
+          domain: 'test.com',
+          timestamp: Date.now(),
+          expiresAt: Date.now() + 86400000, // 24 hours
         })
       } catch (cacheError) {
         errors.push(`Cache functionality failed: ${cacheError instanceof Error ? cacheError.message : 'Unknown error'}`)
@@ -1509,7 +1394,7 @@ Generate label:`
   /**
    * Get system health status
    */
-  getHealthStatus(): {
+  async getHealthStatus(): Promise<{
     status: 'healthy' | 'degraded' | 'unhealthy'
     details: {
       cacheWorking: boolean
@@ -1518,8 +1403,8 @@ Generate label:`
       errorRate: number
       averageResponseTime: number
     }
-  } {
-    const validation = this.validate()
+  }> {
+    const validation = await this.validate()
     const errorRate = this.stats.totalProcessed > 0 ?
       this.stats.errors / this.stats.totalProcessed : 0
 
@@ -1552,22 +1437,28 @@ export const formAnalyzer = new FormAnalyzer({
 
 // Make debug functions available globally for testing
 if (typeof window !== 'undefined') {
-  (window as any).debugFormCache = () => {
+  (window as any).debugFormCache = async () => {
     console.log('🔧 CACHE DEBUG FUNCTIONS:')
-    console.log('  window.formAnalyzer.disableCacheForTesting() - Disable cache for fresh generation')
-    console.log('  window.formAnalyzer.enableCache() - Re-enable cache')
-    console.log('  window.formAnalyzer.getCacheStats() - Show cache statistics')
-    console.log('  window.formAnalyzer.clearCache() - Clear all cached labels')
-    console.log('  window.debugCacheKeys() - Show current cache keys')
+    console.log('  await window.formAnalyzer.getCacheStats() - Show cache statistics')
+    console.log('  await window.formAnalyzer.clearCache() - Clear all cached labels')
+    console.log('  Note: PersistentCache doesn\'t expose keys for security reasons')
 
-    const stats = formAnalyzer.getCacheStats()
-    console.log('📊 Current cache stats:', stats)
+    try {
+      const stats = await formAnalyzer.getCacheStats()
+      console.log('📊 Current cache stats:', stats)
+    } catch (error) {
+      console.error('Error getting cache stats:', error)
+    }
   }
 
-  (window as any).debugCacheKeys = () => {
-    const stats = formAnalyzer.getCacheStats()
-    console.log('🔑 Current cache keys:', stats.entries)
-    console.log('📊 Cache size:', stats.size)
+  (window as any).debugCacheKeys = async () => {
+    try {
+      const stats = await formAnalyzer.getCacheStats()
+      console.log('📊 Cache size:', stats.size)
+      console.log('🔑 Note: Keys not available in PersistentCache for security')
+    } catch (error) {
+      console.error('Error getting cache keys:', error)
+    }
   }
 
   (window as any).testBillingAddressCache = () => {
@@ -1585,8 +1476,8 @@ if (typeof window !== 'undefined') {
       element: billingInput,
       tagName: 'input',
       inputType: 'text',
-      placeholder: billingInput.placeholder || undefined,
-      currentValue: billingInput.value || undefined,
+      placeholder: billingInput.placeholder ?? undefined,
+      currentValue: billingInput.value ?? undefined,
       surroundingText: '',
       contextScore: 0,
       suggestedLabel: undefined

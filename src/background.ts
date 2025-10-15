@@ -15,8 +15,10 @@ import type {
   SuccessResponse,
   ContentScriptReady,
   DOMAnalysisRequest,
+  DOMAnalysisResult,
   ExtensionSettings,
   AIRequest,
+  AISessionConfig,
   DomainSettings,
   GetDomainStateRequest,
   UpdateDomainStateRequest,
@@ -100,10 +102,10 @@ async function initializeBackgroundServices() {
 
   // Notify all active content scripts that background is ready
   notifyContentScripts({
-    type: 'BACKGROUND_READY' as any,
+    type: 'BACKGROUND_READY',
     version: initialState.version,
     timestamp: Date.now()
-  } as any)
+  } as ExtensionMessage)
 
   console.log('🚀 ════════════════════════════════════════════════════════════════')
 }
@@ -216,10 +218,10 @@ chrome.runtime.onMessage.addListener((message: ExtensionMessage, sender, sendRes
 async function handleScanRequest(
   message: AccessibilityScanRequest,
   sender: chrome.runtime.MessageSender,
-  sendResponse: (response: any) => void
+  sendResponse: (response: ScanResult | ErrorResponse) => void
 ): Promise<void> {
   try {
-    const tabId = message.tabId || sender.tab?.id
+    const tabId = message.tabId ?? sender.tab?.id
 
     if (!tabId) {
       sendErrorResponse(sendResponse, 'NO_TAB_ID', 'Cannot identify target tab for scanning')
@@ -261,7 +263,7 @@ async function handleScanRequest(
 async function handleScanResult(
   message: ScanResult,
   _sender: chrome.runtime.MessageSender,
-  sendResponse: (response: any) => void
+  sendResponse: (response: SuccessResponse | ErrorResponse) => void
 ): Promise<void> {
   try {
     // Update extension state with scan results
@@ -278,7 +280,7 @@ async function handleScanResult(
 }
 
 // Handle get state requests
-async function handleGetState(sendResponse: (response: any) => void): Promise<void> {
+async function handleGetState(sendResponse: (response: ExtensionState | ErrorResponse) => void): Promise<void> {
   try {
     console.log('Background: Processing GET_STATE request')
     const state = await getExtensionState()
@@ -299,7 +301,7 @@ async function handleGetState(sendResponse: (response: any) => void): Promise<vo
 // Handle toggle extension requests
 async function handleToggleExtension(
   message: ToggleRequest,
-  sendResponse: (response: any) => void
+  sendResponse: (response: SuccessResponse | ErrorResponse) => void
 ): Promise<void> {
   try {
     const newState = message.enabled
@@ -309,10 +311,10 @@ async function handleToggleExtension(
 
     // Notify all content scripts about state change
     notifyContentScripts({
-      type: 'EXTENSION_STATE' as any,
+      type: 'EXTENSION_STATE',
       isEnabled: newState,
       timestamp: Date.now()
-    } as any)
+    } as ExtensionMessage)
 
     sendSuccessResponse(sendResponse, { isEnabled: newState })
   } catch (error) {
@@ -324,7 +326,7 @@ async function handleToggleExtension(
 // Handle settings update requests
 async function handleUpdateSettings(
   message: UpdateSettingsRequest,
-  sendResponse: (response: any) => void
+  sendResponse: (response: SuccessResponse | ErrorResponse) => void
 ): Promise<void> {
   try {
     const currentState = await getExtensionState()
@@ -334,10 +336,10 @@ async function handleUpdateSettings(
 
     // Notify content scripts about settings change
     notifyContentScripts({
-      type: 'SETTINGS_UPDATE' as any,
+      type: 'SETTINGS_UPDATE',
       settings: updatedSettings,
       timestamp: Date.now()
-    } as any)
+    } as ExtensionMessage)
 
     sendSuccessResponse(sendResponse, { settings: updatedSettings })
   } catch (error) {
@@ -350,7 +352,7 @@ async function handleUpdateSettings(
 async function handleContentScriptReady(
   _message: ContentScriptReady,
   _sender: chrome.runtime.MessageSender,
-  sendResponse: (response: any) => void
+  sendResponse: (response: SuccessResponse | ErrorResponse) => void
 ): Promise<void> {
   try {
     const state = await getExtensionState()
@@ -372,7 +374,7 @@ async function handleContentScriptReady(
 async function handleDOMAnalysisRequest(
   message: DOMAnalysisRequest,
   sender: chrome.runtime.MessageSender,
-  sendResponse: (response: any) => void
+  sendResponse: (response: DOMAnalysisResult | ErrorResponse) => void
 ): Promise<void> {
   try {
     const tabId = sender.tab?.id
@@ -400,7 +402,7 @@ async function handleDOMAnalysisRequest(
 async function handleAIRequest(
   message: AIRequest,
   _sender: chrome.runtime.MessageSender,
-  sendResponse: (response: any) => void
+  sendResponse: (response: SuccessResponse | ErrorResponse) => void
 ): Promise<void> {
   try {
     console.log('🧠 ════════════════════════════════════════════════════════════════')
@@ -431,7 +433,7 @@ async function handleAIRequest(
       }
 
       case 'CREATE_SESSION': {
-        const session = await aiService.createSession(message.options as any)
+        const session = await aiService.createSession(message.options as AISessionConfig)
         sendSuccessResponse(sendResponse, { sessionId: session.id })
         break
       }
@@ -453,7 +455,7 @@ async function handleAIRequest(
 // Handle get domain state requests
 async function handleGetDomainState(
   message: GetDomainStateRequest,
-  sendResponse: (response: any) => void
+  sendResponse: (response: SuccessResponse | ErrorResponse) => void
 ): Promise<void> {
   try {
     const domainSettings = await getDomainSettings(message.domain)
@@ -467,7 +469,7 @@ async function handleGetDomainState(
 // Handle update domain state requests
 async function handleUpdateDomainState(
   message: UpdateDomainStateRequest,
-  sendResponse: (response: any) => void
+  sendResponse: (response: SuccessResponse | ErrorResponse) => void
 ): Promise<void> {
   try {
     await updateDomainSettings(message.domain, message.enabled)
@@ -478,7 +480,7 @@ async function handleUpdateDomainState(
       domain: message.domain,
       enabled: message.enabled,
       timestamp: Date.now()
-    } as any)
+    } as ExtensionMessage)
 
     sendSuccessResponse(sendResponse, { success: true })
   } catch (error) {
@@ -572,7 +574,7 @@ async function handleImageFetch(
     // Validate the request
      const validationResult = await validateImageRequest(message.imageUrl, message.options)
     if (!validationResult.isValid) {
-      sendErrorResponse(sendResponse, 'VALIDATION_ERROR', validationResult.error || 'Invalid image request')
+      sendErrorResponse(sendResponse, 'VALIDATION_ERROR', validationResult.error ?? 'Invalid image request')
       return
     }
 
@@ -623,7 +625,7 @@ async function handleGenerateAltTextWithImage(
     console.log('🖼️ 📸 BACKGROUND ALT TEXT WITH IMAGE REQUEST')
     console.log('🖼️ ════════════════════════════════════════════════════════════════')
     console.log('🖼️ 🔗 Image URL:', message.imageSrc)
-    console.log('🖼️ 📝 Context length:', message.context?.length || 0)
+    console.log('🖼️ 📝 Context length:', message.context?.length ?? 0)
 
     if (!message.imageSrc) {
       sendErrorResponse(sendResponse, 'MISSING_IMAGE_SRC', 'No image source provided')
@@ -715,7 +717,7 @@ async function handleGenerateAltTextTextOnly(
     console.log('📝 📄 BACKGROUND TEXT-ONLY ALT TEXT REQUEST')
     console.log('📝 ════════════════════════════════════════════════════════════════')
     console.log('📝 🔗 Image URL:', message.imageSrc)
-    console.log('📝 📝 Context length:', message.context?.length || 0)
+    console.log('📝 📝 Context length:', message.context?.length ?? 0)
 
     if (!message.imageSrc) {
       sendErrorResponse(sendResponse, 'MISSING_IMAGE_SRC', 'No image source provided')
@@ -730,7 +732,7 @@ Keep descriptions under 125 characters.
 
 ${message.context ? `Context: ${message.context}` : ''}
 Image source: ${message.imageSrc}
-Filename: ${message.imageSrc.split('/').pop() || 'unknown'}
+Filename: ${message.imageSrc.split('/').pop() ?? 'unknown'}
 
 Generate appropriate alt text:`
 
@@ -962,7 +964,7 @@ async function getExtensionState(domain?: string): Promise<ExtensionState & { se
   console.log('🔍 ════════════════════════════════════════════════════════════════')
   console.log('🔍 GETTING EXTENSION STATE')
   console.log('🔍 ════════════════════════════════════════════════════════════════')
-  console.log('🔍 📍 Domain requested:', domain || 'global')
+  console.log('🔍 📍 Domain requested:', domain ?? 'global')
   return new Promise((resolve) => {
     chrome.storage.local.get(['isEnabled', 'settings', 'lastScan', 'issuesFound', 'domainSettings'], (result) => {
       const globalEnabled = result.isEnabled ?? true
@@ -971,7 +973,7 @@ async function getExtensionState(domain?: string): Promise<ExtensionState & { se
 
       // If domain is specified, check domain-specific settings
       if (domain) {
-        const domainSettings: DomainSettings = result.domainSettings || {}
+        const domainSettings: DomainSettings = result.domainSettings ?? {}
         if (domainSettings[domain]) {
           isEnabled = domainSettings[domain].enabled
         }
@@ -1061,7 +1063,7 @@ function sendErrorResponse(
 async function getDomainSettings(domain: string): Promise<{ enabled: boolean; lastModified: number }> {
   return new Promise((resolve) => {
     chrome.storage.local.get(['domainSettings'], (result) => {
-      const allSettings: DomainSettings = result.domainSettings || {}
+      const allSettings: DomainSettings = result.domainSettings ?? {}
 
       if (allSettings[domain]) {
         resolve({
@@ -1082,7 +1084,7 @@ async function getDomainSettings(domain: string): Promise<{ enabled: boolean; la
 async function updateDomainSettings(domain: string, enabled: boolean): Promise<void> {
   return new Promise((resolve) => {
     chrome.storage.local.get(['domainSettings'], (result) => {
-      const allSettings: DomainSettings = result.domainSettings || {}
+      const allSettings: DomainSettings = result.domainSettings ?? {}
 
       allSettings[domain] = {
         enabled,
@@ -1144,7 +1146,7 @@ function sendSuccessResponse(sendResponse: (response: any) => void, data?: any):
     }
 
     // Step 5: Path validation (prevent directory traversal)
-    if (url.pathname.includes('../') || url.pathname.includes('..\\')) {
+    if (url.pathname.includes('../') ?? url.pathname.includes('..\\')) {
       return { isValid: false, error: 'Directory traversal patterns are not allowed' }
     }
 
@@ -1180,7 +1182,7 @@ async function fetchImageSecurely(
   options?: ImageFetchOptions
 ): Promise<{ blob: Blob; contentType: string; size: number }> {
   const controller = new AbortController()
-  const timeoutMs = options?.timeout || 10000 // Default 10 seconds
+  const timeoutMs = options?.timeout ?? 10000 // Default 10 seconds
 
   // Set up timeout
   const timeoutId = setTimeout(() => {
@@ -1212,11 +1214,11 @@ async function fetchImageSecurely(
     }
 
     // Get content type from headers
-    const contentType = response.headers.get('content-type') || 'application/octet-stream'
+    const contentType = response.headers.get('content-type') ?? 'application/octet-stream'
     console.log('🖼️  📋 Response content-type:', contentType)
 
     // Validate content type
-    const allowedTypes = options?.allowedContentTypes || [
+    const allowedTypes = options?.allowedContentTypes ?? [
       'image/jpeg', 'image/jpg', 'image/png', 'image/gif',
       'image/webp', 'image/svg+xml', 'image/bmp', 'image/ico',
       'image/avif', 'image/heic', 'image/heif', 'image/tiff'
@@ -1228,7 +1230,7 @@ async function fetchImageSecurely(
 
     // Check content length before downloading
     const contentLength = response.headers.get('content-length')
-    const maxSize = options?.maxSize || 10 * 1024 * 1024 // Default 10MB
+    const maxSize = options?.maxSize ?? 10 * 1024 * 1024 // Default 10MB
 
     if (contentLength && parseInt(contentLength) > maxSize) {
       throw new Error(`Image too large: ${contentLength} bytes. Maximum allowed: ${maxSize} bytes.`)

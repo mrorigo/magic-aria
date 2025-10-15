@@ -76,10 +76,10 @@ export class PersistentCache<T extends BaseCacheEntry> {
       })
 
       if (!response.success) {
-        throw new Error(response.error || 'Failed to get cache entry')
+        throw new Error(response.error ?? 'Failed to get cache entry')
       }
 
-      return response.data || null
+      return response.data ?? null
     })
   }
 
@@ -94,11 +94,11 @@ export class PersistentCache<T extends BaseCacheEntry> {
        const response = await this.sendMessage({
          type: 'CACHE_OPERATION',
          action: 'SET',
-         data: { url: this.url, key, entry, analyzerType: analyzerType || 'generic' }
+         data: { url: this.url, key, entry, analyzerType: analyzerType ?? 'generic' }
        })
 
        if (!response.success) {
-         throw new Error(response.error || 'Failed to set cache entry')
+         throw new Error(response.error ?? 'Failed to set cache entry')
        }
      })
    }
@@ -115,7 +115,7 @@ export class PersistentCache<T extends BaseCacheEntry> {
       })
 
       if (!response.success) {
-        throw new Error(response.error || 'Failed to clear cache')
+        throw new Error(response.error ?? 'Failed to clear cache')
       }
     })
   }
@@ -132,7 +132,7 @@ export class PersistentCache<T extends BaseCacheEntry> {
       })
 
       if (!response.success) {
-        throw new Error(response.error || 'Failed to cleanup cache')
+        throw new Error(response.error ?? 'Failed to cleanup cache')
       }
     })
   }
@@ -150,10 +150,10 @@ export class PersistentCache<T extends BaseCacheEntry> {
       })
 
       if (!response.success) {
-        throw new Error(response.error || 'Failed to get cache stats')
+        throw new Error(response.error ?? 'Failed to get cache stats')
       }
 
-      return response.data || { size: 0, maxSize: 0, domains: [] }
+      return response.data ?? { size: 0, maxSize: 0, domains: [] }
     })
   }
 
@@ -215,7 +215,7 @@ export class PersistentCache<T extends BaseCacheEntry> {
       }
     }
 
-    throw lastError || new Error('Operation failed after all retries')
+    throw lastError ?? new Error('Operation failed after all retries')
   }
 
   /**
@@ -243,6 +243,6 @@ export class PersistentCache<T extends BaseCacheEntry> {
    * @returns Promise that resolves after delay
    */
   private delay(ms: number): Promise<void> {
-    return new Promise(resolve => setTimeout(resolve, ms))
+    return new Promise<void>(resolve => setTimeout(resolve, ms))
   }
 }

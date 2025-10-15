@@ -21,34 +21,34 @@ export class ErrorHandler {
     let recoveryStrategy: ImageProcessingError['recoveryStrategy'] = 'SKIP'
 
     // Network errors
-    if (errorMessage.includes('network') || errorMessage.includes('fetch') || errorMessage.includes('connection')) {
+    if (errorMessage.includes('network') ?? errorMessage.includes('fetch') ?? errorMessage.includes('connection')) {
       category = 'NETWORK'
       type = 'TEMPORARY'
       retryable = true
       recoveryStrategy = 'RETRY'
     }
     // AI service errors
-    else if (errorName.includes('quota') || errorMessage.includes('rate limit') || errorMessage.includes('quota exceeded')) {
+    else if (errorName.includes('quota') ?? errorMessage.includes('rate limit') ?? errorMessage.includes('quota exceeded')) {
       category = 'AI_SERVICE'
       type = 'TEMPORARY'
       retryable = true
       recoveryStrategy = 'DELAY'
     }
-    else if (errorMessage.includes('timeout') || errorMessage.includes('model') || errorMessage.includes('unavailable')) {
+    else if (errorMessage.includes('timeout') ?? errorMessage.includes('model') ?? errorMessage.includes('unavailable')) {
       category = 'AI_SERVICE'
       type = 'RECOVERABLE'
       retryable = true
       recoveryStrategy = 'RETRY'
     }
     // Image fetch errors
-    else if (errorMessage.includes('image') || errorMessage.includes('blob') || errorMessage.includes('size')) {
+    else if (errorMessage.includes('image') ?? errorMessage.includes('blob') ?? errorMessage.includes('size')) {
       category = 'IMAGE_FETCH'
       type = 'PERMANENT'
       retryable = false
       recoveryStrategy = 'FALLBACK'
     }
     // Cache errors
-    else if (errorMessage.includes('cache') || errorMessage.includes('storage')) {
+    else if (errorMessage.includes('cache') ?? errorMessage.includes('storage')) {
       category = 'CACHE'
       type = 'RECOVERABLE'
       retryable = true
@@ -71,7 +71,7 @@ export class ErrorHandler {
     const attemptKey = `${requestId}_${processedError.category}`
 
     // Check retry limits
-    const currentAttempts = this.retryAttempts.get(attemptKey) || 0
+    const currentAttempts = this.retryAttempts.get(attemptKey) ?? 0
     const strategy = this.retryStrategies.find(s => s.errorType === processedError.category)
 
     if (!strategy || currentAttempts >= strategy.maxAttempts) {

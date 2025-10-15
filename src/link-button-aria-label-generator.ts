@@ -14,19 +14,16 @@ import type {
   AriaLabelGenerationOptions
 } from './types.js'
 
-import { PersistentCacheAdapter } from './persistent-cache-adapter.js'
+import { PersistentCache } from './persistent-cache-client.js'
 
-// Use persistent cache adapter type alias for backward compatibility
-type LinkButtonCache = PersistentCacheAdapter<LinkButtonCacheEntry>
+// Use persistent cache directly - no fallback mechanisms
+type LinkButtonCache = PersistentCache<LinkButtonCacheEntry>
 
 /**
  * Link/Button Aria Label Generator for context analysis and AI-powered label generation
  */
 export class LinkButtonAriaLabelGenerator {
-  private cache: LinkButtonCache = new PersistentCacheAdapter<LinkButtonCacheEntry>(undefined, {
-    url: window.location.href,
-    analyzerType: 'link-button-aria-label-generator'
-  })
+  private cache: LinkButtonCache = new PersistentCache<LinkButtonCacheEntry>(window.location.href)
   private stats: LinkButtonProcessingStats = {
     totalProcessed: 0,
     cacheHits: 0,
@@ -83,7 +80,7 @@ export class LinkButtonAriaLabelGenerator {
       for (const button of allButtons) {
         // Skip if it's inside a form and has submit/reset type (let form analyzer handle these)
         const isInForm = button.closest('form')
-        const buttonType = button.getAttribute('type') || 'button'
+        const buttonType = button.getAttribute('type') ?? 'button'
 
         if (isInForm && (buttonType === 'submit' || buttonType === 'reset')) {
           console.log(`⏭️ Skipping form ${buttonType} button (let form analyzer handle)`)
@@ -166,7 +163,7 @@ export class LinkButtonAriaLabelGenerator {
 
     // Skip if it's a submit button in a form (form analyzer should handle these)
     const isInForm = element.closest('form')
-    const buttonType = element.getAttribute('type') || 'button'
+    const buttonType = element.getAttribute('type') ?? 'button'
     if (isInForm && (buttonType === 'submit' || buttonType === 'reset')) {
       console.log(`⏭️ Form ${buttonType} button (form analyzer handles)`)
       return false
@@ -473,15 +470,19 @@ export class LinkButtonAriaLabelGenerator {
     try {
       // Check cache first
       const cacheKey = this.generateCacheKey(request)
-      const cached = this.cache.getSync(cacheKey)
+      const cached = await this.cache.get(cacheKey)
 
-      if (cached) {
+      if (cached && cached.ariaLabel && cached.ariaLabel !== 'undefined') {
         console.log('🎯 LINK/BUTTON CACHE HIT for element:', {
           element: request.element.tagName,
           currentText: request.currentText,
           cachedLabel: cached.ariaLabel
         })
         this.stats.cacheHits++
+
+        // Apply cached aria-label to DOM element
+        this.applyAriaLabel(request.element, cached.ariaLabel)
+
         return {
           element: request.element,
           generatedAriaLabel: cached.ariaLabel,
@@ -496,31 +497,40 @@ export class LinkButtonAriaLabelGenerator {
       const generationResult = await this.generateAriaLabelWithAI(request)
 
       if (generationResult) {
-        // Cache the result
-        this.cache.setSync(cacheKey, {
-          ariaLabel: generationResult.ariaLabel,
-          confidence: generationResult.confidence,
-          analysisMethod: generationResult.analysisMethod,
-          patternUsed: generationResult.patternUsed,
-          context: request.surroundingContext,
-          href: request.href
-        })
+        // Ensure we have a valid aria-label before caching
+        const finalAriaLabel = generationResult.ariaLabel && generationResult.ariaLabel.trim().length > 0 ? generationResult.ariaLabel : 'Element'
+        const finalConfidence = generationResult.confidence || 0.5
 
-        this.stats.apiCalls++
-        this.stats.labelsGenerated++
-        this.stats.patternsUsed[generationResult.patternUsed]++
+        // Cache the result only if we have a valid label
+        if (finalAriaLabel && finalAriaLabel !== 'undefined') {
+          await this.cache.set(cacheKey, {
+            ariaLabel: finalAriaLabel,
+            confidence: finalConfidence,
+            analysisMethod: generationResult.analysisMethod,
+            patternUsed: generationResult.patternUsed,
+            context: request.surroundingContext,
+            href: request.href,
+            timestamp: Date.now(),
+            expiresAt: Date.now() + 86400000, // 24 hours
+            domain: window.location.hostname
+          })
 
-        const processingTime = performance.now() - startTime
-        this.processingTimes.push(processingTime)
-        this.updateAverageProcessingTime()
+          this.stats.apiCalls++
+          this.stats.labelsGenerated++
+          this.stats.patternsUsed[generationResult.patternUsed]++
 
-        return {
-          element: request.element,
-          generatedAriaLabel: generationResult.ariaLabel,
-          confidence: generationResult.confidence,
-          processingTime,
-          analysisMethod: generationResult.analysisMethod,
-          patternUsed: generationResult.patternUsed
+          const processingTime = performance.now() - startTime
+          this.processingTimes.push(processingTime)
+          this.updateAverageProcessingTime()
+
+          return {
+            element: request.element,
+            generatedAriaLabel: finalAriaLabel,
+            confidence: finalConfidence,
+            processingTime,
+            analysisMethod: generationResult.analysisMethod,
+            patternUsed: generationResult.patternUsed
+          }
         }
       }
 
@@ -542,11 +552,11 @@ export class LinkButtonAriaLabelGenerator {
     const domain = window.location.hostname
 
     // Create deterministic key based on element's unique attributes
-    const elementId = element.id || 'no-id'
+    const elementId = element.id ?? 'no-id'
     const elementClass = (element.className && typeof element.className === 'string')
       ? element.className.split(' ')[0]
       : 'no-class'
-    const elementText = request.currentText || 'no-text'
+    const elementText = request.currentText ?? 'no-text'
 
     // Use combination of attributes for uniqueness
     const combinedKey = `${elementId}_${elementClass}_${elementText}_${type}`
@@ -965,10 +975,18 @@ export class LinkButtonAriaLabelGenerator {
         const response = await chrome.runtime.sendMessage(aiRequest)
 
         console.log('📥 Received AI response:', response)
+        console.log('📥 Response type:', typeof response)
+        console.log('📥 Response keys:', response ? Object.keys(response) : 'none')
 
         // Handle different response formats
         if (response?.success && response?.data) {
-          const text = response.data.text || response.data
+          const text = response.data.text ?? response.data
+          console.log('📋 AI response data:', {
+            hasText: !!text,
+            textType: typeof text,
+            textLength: text?.length,
+            textPreview: text?.substring(0, 50)
+          })
           if (text && typeof text === 'string') {
             const ariaLabel = text.trim().substring(0, 100) // Limit length
             console.log('🎉 AI generated aria-label:', ariaLabel)
@@ -983,7 +1001,7 @@ export class LinkButtonAriaLabelGenerator {
         }
 
         if (response?.type === 'SUCCESS' && response?.data) {
-          const text = response.data.text || response.data
+          const text = response.data.text ?? response.data
           if (text && typeof text === 'string') {
             const ariaLabel = text.trim().substring(0, 100)
             console.log('🎉 AI generated aria-label (alt format):', ariaLabel)
@@ -1028,7 +1046,7 @@ export class LinkButtonAriaLabelGenerator {
     const context = request.surroundingContext
     const pageContext = request.pageContext
 
-    let prompt = `Generate a concise, descriptive aria-label for this ${elementType} element.
+    const prompt = `Generate a concise, descriptive aria-label for this ${elementType} element.
 
 Element Details:
 - Current text: "${currentText}"
@@ -1131,8 +1149,10 @@ Generate aria-label:`
       return { ariaLabel: 'Go to page', confidence: 0.5, analysisMethod: 'href-fallback', patternUsed: 'link-with-href' }
     }
 
-    // Generic fallback
-    return { ariaLabel: `${request.elementType === 'link' ? 'Go to' : 'Activate'} element`, confidence: 0.4, analysisMethod: 'generic-fallback', patternUsed: 'context-based' }
+    // Generic fallback - ensure we never return undefined
+    const fallbackLabel = `${request.elementType === 'link' ? 'Go to' : 'Activate'} element`
+    console.log('🔄 LinkButton Fallback: Using generic fallback:', fallbackLabel)
+    return { ariaLabel: fallbackLabel, confidence: 0.4, analysisMethod: 'generic-fallback', patternUsed: 'context-based' }
   }
 
   /**
@@ -1179,10 +1199,10 @@ Generate aria-label:`
   }
 
   /**
-   * Clear cache and reset statistics
-   */
-  clearCache(): void {
-    this.cache.clearSync()
+    * Clear cache and reset statistics
+    */
+   async clearCache(): Promise<void> {
+     await this.cache.clear()
     this.stats = {
       totalProcessed: 0,
       cacheHits: 0,

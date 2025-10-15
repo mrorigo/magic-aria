@@ -80,7 +80,7 @@ export class BatchProcessor {
    * Create batches from analysis requests
    */
   createBatches(requests: ImageAnalysisRequest[]): ImageBatch[] {
-    const batchSize = this.options.batchSize || 5
+    const batchSize = this.options.batchSize ?? 5
     const batches: ImageBatch[] = []
 
     for (let i = 0; i < requests.length; i += batchSize) {
